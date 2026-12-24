@@ -1,0 +1,77 @@
+# Decisions
+
+What we chose, why, and what would make us change it. Add new ones at the end of
+the right section. How to use the platform is in the [README](../README.md).
+
+## Foundation
+
+- **Debian 13 (trixie).** Its own packages include Podman 5.4 and Ansible 2.19.
+  Ubuntu 22.04 was ruled out: its Podman 3.4 has no Quadlet, and its free support
+  ends in 2027.
+- **A full VM, not LXC or OpenVZ.** WireGuard and containers without root need
+  control of the kernel.
+- **One server.** Simple and cheap, but a single point of failure, so backups
+  matter more. About 6 GB of memory is enough to start.
+- **Ansible, run on the server itself.** Safe to run again, and the repository is
+  the full record of the setup. `deploy.sh` does the same from your computer.
+- **Podman with systemd (Quadlet), not Kubernetes.** One server does not repay
+  Kubernetes' upkeep.
+- **Images pinned by digest,** so an update is always a deliberate change.
+- **Apache-2.0,** so others can use it freely.
+
+## Security
+
+- **Everything sits behind a VPN (WireGuard).** Only its UDP port should answer on
+  the internet. Each device makes its own key and shares only the public half.
+- **SSH: one admin account, keys only.** `lock_ssh` and `public_ssh` are separate
+  settings that you turn on after testing, because each can lock you out.
+- **Three accounts without login: `osh-platform`, `osh-ci`, `osh-apps`.** A break-in
+  through one does not reach the others.
+- **Only root can reach the provider's metadata address,** which can hold passwords.
+- **Private DNS and our own certificate authority.** This works with any domain,
+  even a shared free one where public certificates are impractical. The authority
+  can only vouch for names under your domain. *Revisit* with a domain you own at a
+  DNS host that supports automatic certificates.
+- **Passwords are made on the server** and kept in an encrypted `vault.yml` there.
+  They never go in Git.
+
+## Source control and CI
+
+- **Forgejo 15 LTS** covers Git, issues, pull requests, CI and the registry, which
+  saves running several products. Supported until July 2027.
+- **PostgreSQL 17** is its database, reachable only by Forgejo.
+- **No open sign-up, and admins must use two-factor authentication.**
+- **CI jobs run in containers without the container socket.** Images are built with
+  Buildah, which needs no extra privileges. All of CI shares a cap of 3 GB of memory
+  and 3 cores, one job at a time.
+- **Only trusted people get write access.** CI runs their code, and an account
+  boundary is not a full barrier. *Revisit* if outsiders contribute: give CI its
+  own machine.
+
+## Workflow
+
+- **Trunk-based development.** One long-lived branch, short-lived branches, and
+  feature flags for unfinished work.
+- **Two environments, INT and PROD.** We dropped DEV and QA to keep it simple and
+  save memory. Automated tests are the safety net instead.
+- **Build once, promote the same image.** Merging to `main` updates INT. Tagging a
+  commit that worked on INT releases it to PROD.
+- **The server pulls new images.** CI never holds a login to the server.
+
+## Left out for now
+
+Kubernetes, high availability, a separate sign-in server, S3 storage (MinIO's
+community edition is archived) and email hosting.
+
+## Lessons
+
+- **Never make DNS wait for the VPN in systemd.** Private DNS can start before the
+  VPN's address exists and then never answer. Making `dnsmasq` start after
+  `wg-quick@wg0` looks right, but WireGuard already waits for DNS. The two block
+  each other, the VPN never starts at boot, and with public SSH closed that locks
+  everyone out. Instead, the VPN restarts DNS once it is up.
+- **Keep a way back in.** Before any reboot that tests network, VPN or SSH changes,
+  reopen public SSH or set a timer on the server that will. Check that you can use
+  the rescue console before you close public SSH.
+- **Registering the CI runner again without its label clears the label,** and CI
+  silently stops picking up jobs.

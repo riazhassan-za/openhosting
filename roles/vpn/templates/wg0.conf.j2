@@ -3,6 +3,9 @@
 Address = 10.77.0.1/24
 ListenPort = 51820
 PostUp = wg set %i private-key /etc/wireguard/server.key
+# DNS starts before the VPN and can miss its address, so restart it once it is up.
+# Do not order the two services instead: that makes a loop and stops the VPN.
+PostUp = systemctl --no-block try-restart dnsmasq
 {% for device in vpn_devices %}
 
 # {{ device.name }}

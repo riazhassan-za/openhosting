@@ -2,3 +2,4 @@
 /settings.yml
 /vault.yml*
 /.vault-pass
+/ca.crt

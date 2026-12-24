@@ -209,6 +209,12 @@ write access only to people you trust.
 You need root on a fresh Debian 13 server (a full VM, not LXC or OpenVZ), an SSH
 key, and a rescue console from your provider in case you lock yourself out.
 
+**From your own computer, in one go:** fill in `settings.yml`, then run
+`./deploy.sh <server-address> <private-key-file>` in a Bash shell. It does the
+steps below and checks your login before locking anything.
+
+**Or on the server, step by step:**
+
 1. Copy this folder to `/opt/openselfhosting` on the server.
 2. `cp settings.example.yml settings.yml` and fill it in.
 3. Run `./bootstrap.sh`.
@@ -292,6 +298,10 @@ data the passwords protect.
 
 After kernel updates the server needs a reboot, which it does not do by itself:
 `ls /run/reboot-required` shows whether one is due.
+
+## Why it is built this way
+
+See [docs/decisions.md](docs/decisions.md).
 
 ## Licence
 
