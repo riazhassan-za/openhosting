@@ -10,7 +10,7 @@ COPY --from=docker.io/zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a6
 COPY --from=docker.io/anchore/syft@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03 /syft /usr/local/bin/
 COPY --from=docker.io/anchore/grype@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 /grype /usr/local/bin/
 COPY --chmod=755 wait-for-deploy /usr/local/bin/
-COPY ca.crt /usr/local/share/ca-certificates/openselfhosting.crt
+COPY ca.crt /usr/local/share/ca-certificates/openhosting.crt
 RUN update-ca-certificates
 # Lets Buildah build images inside a job without extra privileges.
 RUN printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' > /etc/containers/storage.conf
@@ -22,4 +22,4 @@ ENV REGISTRY_AUTH_FILE=/etc/registry-auth.json
 # The server keeps the list of known vulnerabilities fresh and shares it here.
 ENV GRYPE_DB_CACHE_DIR=/grype-db GRYPE_DB_AUTO_UPDATE=false
 ENV GRYPE_CHECK_FOR_APP_UPDATE=false SYFT_CHECK_FOR_APP_UPDATE=false
-ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/openselfhosting.crt
+ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/openhosting.crt

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 server=$1 key=$2
-dir=/opt/openselfhosting
+dir=/opt/openhosting
 admin=$(sed -n 's/^admin_user: *//p' settings.yml)
 
 on() { ssh -i "$key" -o IdentitiesOnly=yes -o ServerAliveInterval=15 "$admin@$server" "$@"; }

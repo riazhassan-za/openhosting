@@ -1,20 +1,18 @@
-# openselfhosting
+# openhosting
 
 Turns a plain Debian 13 (trixie) server into a private home for the whole
-software lifecycle: source control, CI/CD, a container registry and deployments,
-all behind a VPN.
+software lifecycle: source control, CI/CD, a container registry and deployments.
+Everything sits behind a VPN, and you choose which apps to open to the internet.
 
-**Status: early.**
+**Status: early.** It runs on one real server so far.
 
 - **Works today:** the base server, meaning accounts, firewall, SSH lockdown, swap,
   automatic security updates, Podman for running containers, a VPN with
   private DNS, Forgejo for Git, pull requests and the container registry, a CI
   runner that tests, scans and builds, INT and PROD for every project, and a bot that
-  proposes dependency updates. See [Install the server](#install-the-server).
+  proposes dependency updates. Apps can be opened to the internet. See [Install the server](#install-the-server).
 - **Not built yet:** monitoring and backups. Until there are
-  backups, keep nothing here that you cannot lose. The
-  [developer guide](#developer-guide) is the agreed design for the whole workflow,
-  written first so that we build to it.
+  backups, keep nothing here that you cannot lose.
 
 ## Developer guide
 
@@ -282,11 +280,17 @@ key, and a rescue console from your provider in case you lock yourself out.
 
 **From your own computer, in one go:** fill in `settings.yml`, then run
 `./deploy.sh <server-address> <private-key-file>` in a Bash shell. It does the
-steps below and checks your login before locking anything.
+steps below and checks your login before locking anything. Get the code first:
+
+```bash
+git clone https://github.com/riazhassan-za/openhosting.git
+cd openhosting
+cp settings.example.yml settings.yml
+```
 
 **Or on the server, step by step:**
 
-1. Copy this folder to `/opt/openselfhosting` on the server.
+1. Copy this folder to `/opt/openhosting` on the server.
 2. `cp settings.example.yml settings.yml` and fill it in.
 3. Run `./bootstrap.sh`.
 4. From your computer, check that you can log in as your `admin_user` with your
@@ -341,7 +345,7 @@ The server signs its own HTTPS certificates. Each device needs the root
 certificate once. It is limited to names under your domain, so it cannot vouch
 for any other website.
 
-Copy `/etc/openselfhosting/caddy/ca.crt` from the server and install it as a
+Copy `/etc/openhosting/caddy/ca.crt` from the server and install it as a
 trusted root. On Windows, this asks you to confirm:
 
 ```powershell
@@ -355,7 +359,7 @@ Firefox may need it added separately, under **Settings > Certificates**.
 The first run makes up a password for `forgejo_admin_name`. Show it with:
 
 ```bash
-cd /opt/openselfhosting
+cd /opt/openhosting
 sudo ansible-vault view --vault-password-file .vault-pass vault.yml | grep admin_password
 ```
 
@@ -380,4 +384,4 @@ See [docs/decisions.md](docs/decisions.md).
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](LICENSE).

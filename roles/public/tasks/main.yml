@@ -24,12 +24,12 @@
     mode: "0755"
   loop:
     - "{{ public_units }}"
-    - /etc/openselfhosting/public
+    - /etc/openhosting/public
 
 - name: Write the public web server's settings
   ansible.builtin.template:
     src: Caddyfile.j2
-    dest: /etc/openselfhosting/public/Caddyfile
+    dest: /etc/openhosting/public/Caddyfile
     mode: "0644"
   notify: Restart the public web server
 

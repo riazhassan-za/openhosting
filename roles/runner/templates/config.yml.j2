@@ -11,9 +11,9 @@ container:
   docker_host: "-"
   privileged: false
   # The list of known vulnerabilities, read-only.
-  options: -v /var/lib/openselfhosting/grype:/grype-db:ro
+  options: -v /var/lib/openhosting/grype:/grype-db:ro
   valid_volumes:
-    - /var/lib/openselfhosting/grype
+    - /var/lib/openhosting/grype
 server:
   connections:
     forgejo:

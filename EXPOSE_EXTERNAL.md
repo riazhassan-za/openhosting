@@ -51,7 +51,7 @@ copy. Releases work exactly as before.
 | Listens on | The server's public address | The VPN address, `10.77.0.1` |
 | Serves | PROD of apps marked `public` | Forgejo, deploy status, and INT and PROD of every app |
 | Certificates | Let's Encrypt, trusted by every browser | Our own authority, trusted only by your devices |
-| Settings | `/etc/openselfhosting/public/Caddyfile` | `/etc/openselfhosting/caddy/Caddyfile` |
+| Settings | `/etc/openhosting/public/Caddyfile` | `/etc/openhosting/caddy/Caddyfile` |
 | Runs | Only while an app is public | Always |
 
 **Why not use one?** The private one can read the key of our certificate authority and
@@ -134,7 +134,7 @@ apps:
 ```
 
 **4. Apply the settings.** On the server, run `sudo ./bootstrap.sh` in
-`/opt/openselfhosting`. Or, from your own computer:
+`/opt/openhosting`. Or, from your own computer:
 
 ```bash
 bash scripts/apply-settings.sh <server-address> <private-key-file>

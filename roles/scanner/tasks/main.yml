@@ -8,7 +8,7 @@
 # every CI job. CI can read this folder but not change it.
 - name: Create the folder for known vulnerabilities
   ansible.builtin.file:
-    path: /var/lib/openselfhosting/grype
+    path: /var/lib/openhosting/grype
     state: directory
     owner: osh-platform
     group: osh-platform
@@ -40,7 +40,7 @@
 
 - name: Look for a list
   ansible.builtin.find:
-    paths: /var/lib/openselfhosting/grype
+    paths: /var/lib/openhosting/grype
     patterns: vulnerability.db
     recurse: true
   register: scanner_list

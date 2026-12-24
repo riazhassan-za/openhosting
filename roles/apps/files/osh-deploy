@@ -4,7 +4,7 @@
 # back and leaves the bad image alone until a different one arrives.
 set -uo pipefail
 export REGISTRY_AUTH_FILE=$HOME/.config/containers/auth.json
-state=$HOME/deploy public=/var/lib/openselfhosting/deploy
+state=$HOME/deploy public=/var/lib/openhosting/deploy
 mkdir -p "$state"
 
 revision() { podman image inspect -f '{{index .Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null; }
@@ -43,5 +43,5 @@ while read -r name image; do
     report "$name" failed "$wanted" "$running"
     echo "$name: $wanted did not become healthy, back to ${running:-nothing}"
   fi
-done < /etc/openselfhosting/apps/list
+done < /etc/openhosting/apps/list
 podman image prune -f >/dev/null

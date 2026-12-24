@@ -10,7 +10,7 @@ Image=docker.io/library/postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10
 Network={{ name }}.network
 Volume={{ name }}-db:/var/lib/postgresql/data
 Environment=POSTGRES_USER=app POSTGRES_DB=app
-EnvironmentFile=/etc/openselfhosting/apps/{{ name }}-db.env
+EnvironmentFile=/etc/openhosting/apps/{{ name }}-db.env
 NoNewPrivileges=true
 HealthCmd=pg_isready -U app -h 127.0.0.1
 HealthInterval=10s

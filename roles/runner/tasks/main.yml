@@ -12,12 +12,12 @@
   loop:
     - "/etc/systemd/system/user-{{ runner_uid }}.slice.d"
     - "{{ runner_units }}"
-    - /etc/openselfhosting/runner
+    - /etc/openhosting/runner
 
 # One cap for everything CI runs, so a heavy job cannot starve Forgejo.
 - name: Limit what CI can use
   ansible.builtin.copy:
-    dest: "/etc/systemd/system/user-{{ runner_uid }}.slice.d/openselfhosting.conf"
+    dest: "/etc/systemd/system/user-{{ runner_uid }}.slice.d/openhosting.conf"
     content: |
       [Slice]
       MemoryMax=3G
@@ -30,7 +30,7 @@
 - name: Write the recipe for the CI job image
   ansible.builtin.copy:
     src: "{{ item }}"
-    dest: "/etc/openselfhosting/runner/{{ item }}"
+    dest: "/etc/openhosting/runner/{{ item }}"
     mode: "0644"
   loop:
     - Containerfile
@@ -40,8 +40,8 @@
 - name: Add our certificate authority to the recipe
   ansible.builtin.copy:
     remote_src: true
-    src: /etc/openselfhosting/caddy/ca.crt
-    dest: /etc/openselfhosting/runner/ca.crt
+    src: /etc/openhosting/caddy/ca.crt
+    dest: /etc/openhosting/runner/ca.crt
     mode: "0644"
   register: runner_ca
 
@@ -63,9 +63,9 @@
       - podman
       - build
       - --tag=localhost/ci-job:latest
-      - --file=/etc/openselfhosting/runner/Containerfile
+      - --file=/etc/openhosting/runner/Containerfile
       - --ignorefile=/dev/null
-      - /etc/openselfhosting/runner
+      - /etc/openhosting/runner
     chdir: /
   when: runner_recipe is changed or runner_ca is changed or runner_image.rc == 1
   changed_when: true
@@ -95,7 +95,7 @@
 - name: Write the runner settings
   ansible.builtin.template:
     src: config.yml.j2
-    dest: /etc/openselfhosting/runner/config.yml
+    dest: /etc/openhosting/runner/config.yml
     owner: osh-ci
     group: osh-ci
     mode: "0400"

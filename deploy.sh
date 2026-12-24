@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 server=$1 key=$2
-dir=/opt/openselfhosting
+dir=/opt/openhosting
 admin=$(sed -n 's/^admin_user: *//p' settings.yml)
 
 on() { ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=15 "$@"; }
@@ -26,5 +26,5 @@ on "$admin@$server" "sudo $dir/bootstrap.sh -e '{\"lock_ssh\": true, \"public_ss
 
 echo "== Done. Your devices need these:"
 echo "VPN server public key: $(on "$admin@$server" 'sudo wg show wg0 public-key')"
-on "$admin@$server" cat /etc/openselfhosting/caddy/ca.crt > ca.crt
+on "$admin@$server" cat /etc/openhosting/caddy/ca.crt > ca.crt
 echo "Root certificate: saved here as ca.crt"

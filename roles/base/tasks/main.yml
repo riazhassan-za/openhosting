@@ -55,7 +55,7 @@
 
 - name: Give the admin sudo without a password (the account has none)
   ansible.builtin.copy:
-    dest: /etc/sudoers.d/openselfhosting
+    dest: /etc/sudoers.d/openhosting
     content: |
       {{ admin_user }} ALL=(ALL:ALL) NOPASSWD: ALL
     mode: "0440"

@@ -22,7 +22,7 @@
 - name: Write the private DNS settings
   ansible.builtin.template:
     src: dnsmasq.conf.j2
-    dest: /etc/dnsmasq.d/openselfhosting.conf
+    dest: /etc/dnsmasq.d/openhosting.conf
     mode: "0644"
   notify: Restart DNS
 

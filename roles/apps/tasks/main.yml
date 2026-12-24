@@ -23,7 +23,7 @@
     mode: "0755"
   loop:
     - "{{ apps_units }}"
-    - /etc/openselfhosting/apps
+    - /etc/openhosting/apps
 
 - name: Create the folder for the registry login
   ansible.builtin.file:
@@ -76,7 +76,7 @@
 
 - name: List the images to follow
   ansible.builtin.copy:
-    dest: /etc/openselfhosting/apps/list
+    dest: /etc/openhosting/apps/list
     content: |
       # service, and the image it follows
       {% for app, env in apps_instances %}
@@ -93,8 +93,8 @@
     echo "POSTGRES_PASSWORD=$password" > {{ apps_instance }}-db.env
     chown osh-apps: {{ apps_instance }}-url.env {{ apps_instance }}-db.env
   args:
-    chdir: /etc/openselfhosting/apps
-    creates: "/etc/openselfhosting/apps/{{ apps_instance }}-db.env"
+    chdir: /etc/openhosting/apps
+    creates: "/etc/openhosting/apps/{{ apps_instance }}-db.env"
   vars:
     apps_instance: "{{ item.0.name }}-{{ item.1 }}"
   loop: "{{ apps_instances }}"
@@ -105,7 +105,7 @@
 - name: Write each app's settings
   ansible.builtin.template:
     src: app.env.j2
-    dest: "/etc/openselfhosting/apps/{{ item.0.name }}-{{ item.1 }}.env"
+    dest: "/etc/openhosting/apps/{{ item.0.name }}-{{ item.1 }}.env"
     owner: osh-apps
     group: osh-apps
     mode: "0400"

@@ -3,11 +3,11 @@
   ansible.posix.sysctl:
     name: net.ipv4.ip_unprivileged_port_start
     value: "80"
-    sysctl_file: /etc/sysctl.d/60-openselfhosting.conf
+    sysctl_file: /etc/sysctl.d/60-openhosting.conf
 
 - name: Create the Caddy settings folder
   ansible.builtin.file:
-    path: /etc/openselfhosting/caddy
+    path: /etc/openhosting/caddy
     state: directory
     mode: "0755"
 
@@ -36,14 +36,14 @@
       - >-
         nameConstraints=critical,permitted;DNS:{{ domain }},excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::
       - -keyout
-      - /etc/openselfhosting/caddy/ca.key
+      - /etc/openhosting/caddy/ca.key
       - -out
-      - /etc/openselfhosting/caddy/ca.crt
-    creates: /etc/openselfhosting/caddy/ca.crt
+      - /etc/openhosting/caddy/ca.crt
+    creates: /etc/openhosting/caddy/ca.crt
 
 - name: Let only Caddy read the authority's key
   ansible.builtin.file:
-    path: /etc/openselfhosting/caddy/ca.key
+    path: /etc/openhosting/caddy/ca.key
     owner: osh-platform
     group: osh-platform
     mode: "0400"
@@ -51,8 +51,8 @@
 - name: Trust the authority on this server
   ansible.builtin.copy:
     remote_src: true
-    src: /etc/openselfhosting/caddy/ca.crt
-    dest: /usr/local/share/ca-certificates/openselfhosting.crt
+    src: /etc/openhosting/caddy/ca.crt
+    dest: /usr/local/share/ca-certificates/openhosting.crt
     mode: "0644"
   register: caddy_trust
 
@@ -70,7 +70,7 @@
 
 - name: Create the folder where deploys are reported
   ansible.builtin.file:
-    path: /var/lib/openselfhosting/deploy
+    path: /var/lib/openhosting/deploy
     state: directory
     owner: osh-apps
     group: osh-apps
@@ -79,7 +79,7 @@
 - name: Write the Caddy settings
   ansible.builtin.template:
     src: Caddyfile.j2
-    dest: /etc/openselfhosting/caddy/Caddyfile
+    dest: /etc/openhosting/caddy/Caddyfile
     mode: "0644"
   notify: Restart Caddy
 

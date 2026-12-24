@@ -17,7 +17,8 @@ the right section. How to use the platform is in the [README](../README.md).
 - **Podman with systemd (Quadlet), not Kubernetes.** One server does not repay
   Kubernetes' upkeep.
 - **Images pinned by digest,** so an update is always a deliberate change.
-- **Apache-2.0,** so others can use it freely.
+- **GPL-3.0-or-later.** Anyone may use, change and share it, but whoever passes on a
+  changed version must share its source under the same terms.
 
 ## Security
 

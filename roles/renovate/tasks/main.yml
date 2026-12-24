@@ -19,18 +19,18 @@
     token=$(forgejo generate-access-token --username renovate \
       --token-name "server-$(date +%s)" --raw \
       --scopes write:repository,write:issue,read:user,read:organization | tail -n 1)
-    echo "RENOVATE_TOKEN=$token" > /etc/openselfhosting/renovate.env
-    chown osh-ci: /etc/openselfhosting/renovate.env
+    echo "RENOVATE_TOKEN=$token" > /etc/openhosting/renovate.env
+    chown osh-ci: /etc/openhosting/renovate.env
   args:
     executable: /bin/bash
     chdir: /
-    creates: /etc/openselfhosting/renovate.env
+    creates: /etc/openhosting/renovate.env
   no_log: true
 
 - name: Write Renovate's settings
   ansible.builtin.template:
     src: renovate.json.j2
-    dest: /etc/openselfhosting/renovate.json
+    dest: /etc/openhosting/renovate.json
     mode: "0644"
 
 - name: Write Renovate's service
