@@ -1,0 +1,121 @@
+---
+- name: Look up the CI account
+  ansible.builtin.getent:
+    database: passwd
+    key: osh-ci
+
+- name: Create the folders for the CI limits, services and settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "/etc/systemd/system/user-{{ runner_uid }}.slice.d"
+    - "{{ runner_units }}"
+    - /etc/openselfhosting/runner
+
+# One cap for everything CI runs, so a heavy job cannot starve Forgejo.
+- name: Limit what CI can use
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/user-{{ runner_uid }}.slice.d/openselfhosting.conf"
+    content: |
+      [Slice]
+      MemoryMax=3G
+      MemorySwapMax=2G
+      CPUQuota=300%
+      TasksMax=4096
+    mode: "0644"
+  notify: Apply CI limits
+
+- name: Write the recipe for the CI job image
+  ansible.builtin.copy:
+    src: Containerfile
+    dest: /etc/openselfhosting/runner/Containerfile
+    mode: "0644"
+  register: runner_recipe
+
+- name: Add our certificate authority to the recipe
+  ansible.builtin.copy:
+    remote_src: true
+    src: /etc/openselfhosting/caddy/ca.crt
+    dest: /etc/openselfhosting/runner/ca.crt
+    mode: "0644"
+  register: runner_ca
+
+- name: Look for the CI job image
+  become: true
+  become_user: osh-ci
+  ansible.builtin.command: podman image exists localhost/ci-job:latest
+  args:
+    chdir: /
+  register: runner_image
+  changed_when: false
+  failed_when: runner_image.rc > 1
+
+- name: Build the CI job image
+  become: true
+  become_user: osh-ci
+  ansible.builtin.command:
+    argv:
+      - podman
+      - build
+      - --tag=localhost/ci-job:latest
+      - --file=/etc/openselfhosting/runner/Containerfile
+      - --ignorefile=/dev/null
+      - /etc/openselfhosting/runner
+    chdir: /
+  when: runner_recipe is changed or runner_ca is changed or runner_image.rc == 1
+  changed_when: true
+
+# Safe to repeat, as long as the label is given: leaving it out clears it, and
+# the runner then gets no jobs until it restarts.
+- name: Register the runner with Forgejo
+  become: true
+  become_user: osh-platform
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - forgejo
+      - forgejo
+      - forgejo-cli
+      - actions
+      - register
+      - --name=server
+      - --labels=docker
+      - --secret={{ forgejo_runner_secret }}
+    chdir: /
+  register: runner_registration
+  changed_when: false
+  no_log: true
+
+- name: Write the runner settings
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: /etc/openselfhosting/runner/config.yml
+    owner: osh-ci
+    group: osh-ci
+    mode: "0400"
+  no_log: true
+  notify: Restart runner
+
+- name: Write the runner service
+  ansible.builtin.template:
+    src: runner.container.j2
+    dest: "{{ runner_units }}/runner.container"
+    mode: "0644"
+  notify: Restart runner
+
+- name: Start everything that changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Keep the runner running
+  become: true
+  become_user: osh-ci
+  ansible.builtin.systemd_service:
+    name: runner
+    scope: user
+    daemon_reload: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ runner_uid }}"

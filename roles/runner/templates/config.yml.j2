@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+runner:
+  capacity: 1
+  timeout: 1h
+  labels:
+    - docker:docker://localhost/ci-job:latest
+cache:
+  enabled: false
+container:
+  # Jobs never get the container socket: it would give them the whole CI account.
+  docker_host: "-"
+  privileged: false
+  valid_volumes: []
+server:
+  connections:
+    forgejo:
+      url: https://git.{{ domain }}/
+      uuid: {{ runner_registration.stdout }}
+      token: {{ forgejo_runner_secret }}

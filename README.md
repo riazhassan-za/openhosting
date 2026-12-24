@@ -8,16 +8,18 @@ all behind a VPN.
 
 - **Works today:** the base server, meaning accounts, firewall, SSH lockdown, swap,
   automatic security updates, Podman for running containers, a VPN with
-  private DNS, and Forgejo for Git, pull requests and the container registry. See [Install the server](#install-the-server).
-- **Not built yet:** CI, and the INT and PROD environments. The
+  private DNS, Forgejo for Git, pull requests and the container registry, and a CI
+  runner that tests code and builds images. See [Install the server](#install-the-server).
+- **Not built yet:** the ready-made project template, security scans, and the INT
+  and PROD environments. The
   [developer guide](#developer-guide) is the agreed design for the whole workflow,
   written first so that we build to it.
 
 ## Developer guide
 
-> **Partly available.** You can clone, push and merge pull requests today. The
-> automatic checks, builds, INT and PROD are still to come. Remove this note once
-> the steps below have been tested from start to finish.
+> **Partly available.** Today you can clone, push, merge pull requests, and run
+> tests and image builds in CI. Security scans, INT and PROD are still to come.
+> Remove this note once the steps below have been tested from start to finish.
 
 You write and run code on your own computer. The server stores it, tests it,
 builds it and runs it. You never log in to the server to deploy: you merge pull
@@ -146,6 +148,41 @@ features and the first for changes that break existing use.
 
 Never commit secrets. Give an admin the values for each environment: they are
 stored encrypted and passed to the app as environment variables.
+
+### Write a CI workflow
+
+Put this in `.forgejo/workflows/ci.yml` and change the test command. It tests
+every push and pull request, and builds an image from `main` only.
+
+```yaml
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  ci:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./test.sh
+      - if: github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          registry=${GITHUB_SERVER_URL#https://}
+          image=$registry/${{ github.repository }}:${{ github.sha }}
+          echo "$TOKEN" | buildah login -u ${{ github.actor }} --password-stdin "$registry"
+          buildah build -t "$image" .
+          buildah push "$image"
+```
+
+- **Registry token:** the automatic job token cannot push images. Create an access
+  token with package write access and save it under the project's or group's
+  **Settings > Actions > Secrets** as `REGISTRY_TOKEN`. `github.actor` is whoever
+  pushed, so replace it with the token owner's name if others push too.
+- **What jobs run in:** a container with Node, Git, Buildah, curl and jq. There is
+  no Docker, so build images with `buildah`.
+- **Limits:** one job at a time, one hour at most, and 3 GB of memory for all of CI.
 
 ### Add a project
 

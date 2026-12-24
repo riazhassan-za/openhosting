@@ -1,0 +1,3 @@
+---
+runner_uid: "{{ ansible_facts.getent_passwd['osh-ci'][1] }}"
+runner_units: "/etc/containers/systemd/users/{{ runner_uid }}"

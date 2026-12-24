@@ -18,4 +18,11 @@ table inet filter {
   chain forward {
     type filter hook forward priority filter; policy drop;
   }
+
+  chain output {
+    type filter hook output priority filter; policy accept;
+    # Hosting providers answer here with server details, sometimes passwords.
+    # Only root needs them, never CI jobs or apps.
+    ip daddr 169.254.169.254 meta skuid != 0 reject
+  }
 }

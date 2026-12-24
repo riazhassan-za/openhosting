@@ -18,12 +18,17 @@ fi
 
 # Passwords are made up here once and kept encrypted. Back up both files: without
 # them the data they protect is lost.
-if [ ! -f vault.yml ]; then (
-  umask 077
-  [ -f .vault-pass ] || openssl rand -base64 32 > .vault-pass
-  for name in forgejo_db_password forgejo_secret_key forgejo_admin_password; do
-    echo "$name: $(openssl rand -hex 24)"
-  done | ansible-vault encrypt --vault-password-file .vault-pass --output vault.yml
-) fi
+vault() { ansible-vault "$@" --vault-password-file .vault-pass; }
+[ -f .vault-pass ] || [ -f vault.yml ] || (umask 077 && openssl rand -base64 32 > .vault-pass)
+secrets=""
+if [ -f vault.yml ]; then secrets=$(vault view vault.yml); fi
+before=$secrets
+for name in forgejo_db_password forgejo_secret_key forgejo_admin_password forgejo_runner_secret; do
+  grep -q "^$name: " <<<"$secrets" || secrets+=$'\n'"$name: $(openssl rand -hex 20)"
+done
+if [ "$secrets" != "$before" ]; then
+  (umask 077 && vault encrypt --output vault.yml.new <<<"$secrets")
+  mv vault.yml.new vault.yml
+fi
 
 exec ansible-playbook --vault-password-file .vault-pass site.yml "$@"

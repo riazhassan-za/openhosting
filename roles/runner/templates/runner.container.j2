@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Forgejo CI runner
+Requires=podman.socket
+After=podman.socket
+
+[Container]
+ContainerName=runner
+# forgejo runner 12.13.3
+Image=code.forgejo.org/forgejo/runner@sha256:89b58bbed7d829a0a9f50044440c6d7139df656fdb0e47767c1d7b46e48da3ac
+# Root in this container is only the osh-ci account outside it.
+User=0
+Exec=forgejo-runner daemon --config /config.yml
+Volume=/etc/openselfhosting/runner/config.yml:/config.yml:ro
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Volume=/run/user/{{ runner_uid }}/podman/podman.sock:/run/podman.sock
+Volume=runner-cache:/data/.cache
+Environment=DOCKER_HOST=unix:///run/podman.sock
+NoNewPrivileges=true
+DropCapability=all
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target
