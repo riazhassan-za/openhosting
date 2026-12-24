@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Web entry point for public apps
+
+[Container]
+ContainerName=caddy-public
+# caddy 2-alpine, the same as the private one
+Image=docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# The server's own network. The firewall limits what this account can reach.
+Network=host
+Volume=/etc/openselfhosting/public:/etc/caddy:ro
+# Holds the certificates, which renew by themselves.
+Volume=caddy-public-data:/data
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+AddCapability=NET_BIND_SERVICE
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=600
+MemoryMax=256M
+{% if public_apps %}
+
+[Install]
+WantedBy=default.target
+{% endif %}

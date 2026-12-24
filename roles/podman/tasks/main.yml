@@ -16,6 +16,7 @@
     - osh-platform
     - osh-ci
     - osh-apps
+    - osh-public
 
 - name: Look up the platform account
   ansible.builtin.getent:

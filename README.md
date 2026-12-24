@@ -226,7 +226,8 @@ these like any other pull request.
          API_KEY: value-for-prod
    ```
 
-7. Run `sudo ./bootstrap.sh`. That creates INT and PROD, with their addresses and
+7. Run `sudo ./bootstrap.sh`, or from your own computer
+   `bash scripts/apply-settings.sh <server-address> <private-key-file>`. That creates INT and PROD, with their addresses and
    databases.
 
 Then merge a first pull request and check that it appears on INT. If the repository
@@ -235,6 +236,29 @@ or the server cannot fetch the images.
 
 Taking a project out of `settings.yml` removes its addresses and stops updates, but
 leaves its containers and data on the server for you to delete.
+
+### Open an app to the internet
+
+Apps are private unless you say otherwise. Only PROD can be made public; INT and
+Forgejo always stay behind the VPN.
+
+1. In public DNS, point a name at the server's public address (an `A` record). Use
+   the app's own address, such as `myapp.example.com`, or any other name you control.
+2. Add it to the app in `settings.yml`, and apply the settings:
+
+   ```yaml
+   - name: myapp
+     repo: team/myapp
+     port: 8100
+     public: myapp.example.com
+   ```
+
+The server opens ports 80 and 443 and gets a certificate from Let's Encrypt, which
+renews by itself. That puts the name in public certificate logs. Remove the line and
+apply again to make the app private.
+
+Anyone can then use the app, so it needs its own sign-in and limits if it does
+anything that matters. Update it promptly: scans only run when its code changes.
 
 ### Who does what
 
@@ -269,7 +293,9 @@ steps below and checks your login before locking anything.
    and password logins over SSH stop working.
 
 Run `sudo ./bootstrap.sh` again whenever you change `settings.yml` or update this
-folder. It changes only what differs.
+folder. It changes only what differs. If you keep `settings.yml` on your own computer,
+`bash scripts/apply-settings.sh <server-address> <private-key-file>` sends it to the
+server and does this for you.
 
 ### Connect a device to the VPN
 

@@ -21,11 +21,17 @@ the right section. How to use the platform is in the [README](../README.md).
 
 ## Security
 
-- **Everything except SSH sits behind a VPN (WireGuard).** Each device makes its own key and shares only the public half.
+- **Everything except SSH sits behind a VPN (WireGuard),** unless an app is marked
+  `public`. Each device makes its own key and shares only the public half.
 - **SSH stays open to the internet as the backup way in,** for one admin account
   with a key, never a password. We closed it once and a VPN fault locked us out.
   `public_ssh: false` closes it, if you have a rescue console you trust.
-- **Three accounts without login: `osh-platform`, `osh-ci`, `osh-apps`.** A break-in
+- **Public apps have their own web server and account, `osh-public`.** The private one
+  holds our certificate authority's key and leads to Forgejo. The firewall lets
+  `osh-public` reach only DNS, the internet and the public apps, so a break-in there
+  does not lead further. *Revisit* a Cloudflare Tunnel if hiding the server's address
+  matters: it needs your own domain, and Cloudflare can read the traffic.
+- **Three more accounts without login: `osh-platform`, `osh-ci`, `osh-apps`.** A break-in
   through one does not reach the others.
 - **Only root can reach the provider's metadata address,** which can hold passwords.
 - **Private DNS and our own certificate authority.** This works with any domain,

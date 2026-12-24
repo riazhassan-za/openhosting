@@ -1,0 +1,11 @@
+---
+- name: Restart the public web server
+  become: true
+  become_user: osh-public
+  ansible.builtin.systemd_service:
+    name: caddy-public
+    scope: user
+    daemon_reload: true
+    state: "{{ 'restarted' if public_apps else 'stopped' }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ public_uid }}"

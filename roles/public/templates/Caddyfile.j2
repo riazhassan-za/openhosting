@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+{
+	admin off
+	persist_config off
+	default_bind {{ ansible_facts.default_ipv4.address }}
+	servers {
+		protocols h1 h2
+	}
+}
+{% for app in public_apps %}
+
+{{ app.public }} {
+	reverse_proxy 127.0.0.1:{{ app.port + 1 }}
+}
+{% endfor %}

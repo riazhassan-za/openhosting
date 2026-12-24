@@ -1,0 +1,4 @@
+---
+public_apps: "{{ apps | selectattr('public', 'defined') | list }}"
+public_uid: "{{ ansible_facts.getent_passwd['osh-public'][1] }}"
+public_units: "/etc/containers/systemd/users/{{ public_uid }}"

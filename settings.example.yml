@@ -30,6 +30,7 @@ apps:
   - name: myapp # also its address: myapp-int.example.com and myapp.example.com
     repo: team/myapp # where it lives in Forgejo
     port: 8100 # any free even number; PROD uses the next one up
+    # public: www.example.org # opens PROD to the internet at this name
     database: true # gives each environment its own PostgreSQL
     env: # settings that are not secret
       int:

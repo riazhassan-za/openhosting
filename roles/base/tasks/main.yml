@@ -70,6 +70,7 @@
     - osh-platform
     - osh-ci
     - osh-apps
+    - osh-public
 
 - name: Keep the service accounts' files private
   ansible.builtin.file:

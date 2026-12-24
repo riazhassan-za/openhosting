@@ -13,6 +13,9 @@ table inet filter {
     udp dport 51820 accept comment "WireGuard"
     iifname wg0 meta l4proto { tcp, udp } th dport 53 accept comment "private DNS"
     iifname wg0 tcp dport { 80, 443, 2222 } accept comment "web and Git"
+{% if apps | selectattr('public', 'defined') %}
+    ip daddr {{ ansible_facts.default_ipv4.address }} tcp dport { 80, 443 } accept comment "public apps"
+{% endif %}
   }
 
   chain forward {
@@ -24,5 +27,13 @@ table inet filter {
     # Hosting providers answer here with server details, sometimes passwords.
     # Only root needs them, never CI jobs or apps.
     ip daddr 169.254.169.254 meta skuid != 0 reject
+    # The public web server faces the internet, so on this server and the VPN it can
+    # reach only DNS and the public apps.
+    meta skuid osh-public ct state established accept
+    meta skuid osh-public ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 accept
+{% for app in apps if app.public is defined %}
+    meta skuid osh-public ip daddr 127.0.0.1 tcp dport {{ app.port + 1 }} accept
+{% endfor %}
+    meta skuid osh-public oifname { lo, wg0 } reject
   }
 }

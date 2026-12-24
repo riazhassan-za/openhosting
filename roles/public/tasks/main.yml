@@ -1,0 +1,41 @@
+---
+- name: Check the public addresses
+  ansible.builtin.assert:
+    that:
+      - public_apps | rejectattr('public', 'match', '^[a-z0-9-]+(\.[a-z0-9-]+)+$') | length == 0
+      - >-
+        public_apps | map(attribute='public') | select('search', '\.' ~ (domain | regex_escape) ~ '$')
+        | difference(public_apps | map(attribute='name') | map('regex_replace', '$', '.' ~ domain)) | length == 0
+      - public_apps | map(attribute='public') | unique | length == public_apps | length
+    fail_msg: >-
+      Each public address must be a full name in lowercase, used by one app only, and
+      not end in .{{ domain }}, unless it is the app's own name there. The other names
+      under it are private.
+
+- name: Look up the public account
+  ansible.builtin.getent:
+    database: passwd
+    key: osh-public
+
+- name: Create the folders for the public web server
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ public_units }}"
+    - /etc/openselfhosting/public
+
+- name: Write the public web server's settings
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/openselfhosting/public/Caddyfile
+    mode: "0644"
+  notify: Restart the public web server
+
+- name: Write the public web server's service
+  ansible.builtin.template:
+    src: caddy-public.container.j2
+    dest: "{{ public_units }}/caddy-public.container"
+    mode: "0644"
+  notify: Restart the public web server
