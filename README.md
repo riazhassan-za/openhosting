@@ -24,6 +24,7 @@ requests and create tags.
 
 We use **trunk-based development**. There is one long-lived branch, `main`, and it
 must always be fit to release. Everyone merges small changes into it often.
+[SDLC.md](SDLC.md) shows the whole path in one diagram.
 
 The examples use `example.com` for your server's domain and `myapp` in the group
 `team` for your project.
@@ -240,7 +241,8 @@ leaves its containers and data on the server for you to delete.
 ### Open an app to the internet
 
 Apps are private unless you say otherwise. Only PROD can be made public; INT and
-Forgejo always stay behind the VPN.
+Forgejo always stay behind the VPN. [EXPOSE_EXTERNAL.md](EXPOSE_EXTERNAL.md) explains
+how this works and what to do when it does not.
 
 1. In public DNS, point a name at the server's public address (an `A` record). Use
    the app's own address, such as `myapp.example.com`, or any other name you control.
