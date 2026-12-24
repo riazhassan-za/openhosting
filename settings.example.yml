@@ -1,0 +1,14 @@
+---
+# Copy this file to settings.yml and fill it in. settings.yml is git-ignored.
+
+# Account you log in with. It gets sudo, and its SSH keys are exactly this list.
+admin_user: admin
+admin_ssh_keys:
+  - ssh-ed25519 AAAA... you@your-computer
+
+# Leave false for the first run. Once you have logged in as admin_user with your
+# key, set it to true and run again: only that account can then use SSH, and
+# only with a key.
+lock_ssh: false
+
+swap_gb: 4

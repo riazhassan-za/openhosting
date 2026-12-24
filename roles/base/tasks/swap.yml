@@ -1,0 +1,28 @@
+---
+- name: Create the swap file
+  ansible.builtin.shell: |
+    set -e
+    umask 077
+    fallocate -l {{ swap_gb }}G /swapfile.new
+    mkswap /swapfile.new
+    mv /swapfile.new /swapfile
+  args:
+    creates: /swapfile
+
+- name: Use the swap file after every boot
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+
+- name: Check which swap is active
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: base_swap
+  changed_when: false
+
+- name: Turn on the swap file
+  ansible.builtin.command: swapon /swapfile
+  when: "'/swapfile' not in base_swap.stdout_lines"
+  changed_when: true

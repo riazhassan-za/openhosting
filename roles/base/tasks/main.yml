@@ -1,0 +1,96 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - admin_user != 'root'
+      - admin_ssh_keys | length > 0
+      - admin_ssh_keys | select('search', 'AAAA\.\.\.') | length == 0
+    fail_msg: Set admin_user (not root) and your real admin_ssh_keys in settings.yml.
+
+- name: Upgrade installed packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - acl # lets Ansible act as the unprivileged service accounts
+      - nftables
+      - sudo
+      - systemd-timesyncd
+      - unattended-upgrades
+
+- name: Turn on automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Keep the clock in sync
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+
+- name: Set up swap
+  ansible.builtin.import_tasks: swap.yml
+
+- name: Create the admin account
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+
+- name: Install the admin SSH keys
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ admin_ssh_keys | join('\n') }}"
+    exclusive: true
+
+- name: Give the admin sudo without a password (the account has none)
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/openselfhosting
+    content: |
+      {{ admin_user }} ALL=(ALL:ALL) NOPASSWD: ALL
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+# Separate accounts, so a break-in through CI or an app does not reach the rest.
+- name: Create the service accounts
+  ansible.builtin.user:
+    name: "{{ item }}"
+    shell: /usr/sbin/nologin
+  loop: &service_accounts
+    - osh-platform
+    - osh-ci
+    - osh-apps
+
+- name: Keep the service accounts' files private
+  ansible.builtin.file:
+    path: "/home/{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: *service_accounts
+
+- name: Write the firewall rules
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0755"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload firewall
+
+- name: Turn on the firewall
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started
+
+- name: Lock down SSH
+  ansible.builtin.import_tasks: ssh.yml
+  when: lock_ssh

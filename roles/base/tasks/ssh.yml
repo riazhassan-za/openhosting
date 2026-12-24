@@ -1,0 +1,29 @@
+---
+# sshd uses the first value it finds. Some hosting images turn root and password
+# logins on in sshd_config.d, so these lines go above the Include that reads it.
+- name: Allow only the admin account, with a key
+  ansible.builtin.blockinfile:
+    path: /etc/ssh/sshd_config
+    insertbefore: BOF
+    block: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+      AllowUsers {{ admin_user }}
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload SSH
+
+- name: Read the settings SSH will use
+  ansible.builtin.command: sshd -T
+  register: base_sshd
+  changed_when: false
+  check_mode: false
+
+- name: Check that nothing overrides the lockdown
+  ansible.builtin.assert:
+    that:
+      - "'permitrootlogin no' in base_sshd.stdout_lines"
+      - "'passwordauthentication no' in base_sshd.stdout_lines"
+    quiet: true
+  when: not ansible_check_mode

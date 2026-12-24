@@ -1,0 +1,4 @@
+# Your own server's details and secrets. Never commit these.
+/settings.yml
+/vault.yml
+/.vault-pass

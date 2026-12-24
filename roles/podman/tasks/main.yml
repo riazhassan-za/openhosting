@@ -1,0 +1,18 @@
+---
+- name: Install Podman
+  ansible.builtin.apt:
+    name:
+      - dbus-user-session # lets each account run its own systemd services
+      - passt # networking for containers that run without root
+      - podman
+      - uidmap
+
+# Without this, an account's containers stop when nobody is logged in to it.
+- name: Let the service accounts run containers from boot
+  ansible.builtin.command: loginctl enable-linger {{ item }}
+  args:
+    creates: /var/lib/systemd/linger/{{ item }}
+  loop:
+    - osh-platform
+    - osh-ci
+    - osh-apps

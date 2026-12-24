@@ -1,0 +1,9 @@
+---
+- name: Set up the self-hosting server
+  hosts: localhost
+  become: true
+  vars_files:
+    - settings.yml
+  roles:
+    - base
+    - podman
