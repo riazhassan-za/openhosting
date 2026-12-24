@@ -11,8 +11,8 @@ admin_ssh_keys:
 # only with a key.
 lock_ssh: false
 
-# Leave true until SSH works over the VPN. Then set it to false and run again:
-# SSH stops answering on the internet.
+# Keeps SSH reachable from the internet, as a backup if the VPN fails. If false,
+# SSH answers only on the VPN. Test that first, or you can lock yourself out.
 public_ssh: true
 
 swap_gb: 4

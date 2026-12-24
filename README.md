@@ -253,9 +253,11 @@ folder. It changes only what differs.
    Add-DnsClientNrptRule -Namespace ".example.com" -NameServers "10.77.0.1"
    ```
 
-5. Check that `ssh your-admin-user@10.77.0.1` works. Then set `public_ssh: false`
-   in `settings.yml` and run `sudo ./bootstrap.sh` again. SSH now answers only on
-   the VPN. If the VPN ever fails, use your provider's rescue console.
+5. Check that `ssh your-admin-user@10.77.0.1` works. We suggest leaving
+   public SSH open as a backup way in: it accepts only your admin account and key.
+   To close it anyway, set `public_ssh: false` in `settings.yml` and run
+   `sudo ./bootstrap.sh` again. If the VPN then fails, only your provider's rescue
+   console can get you in.
 
 Only traffic to the server uses the VPN. To remove a device, delete it from
 `vpn_devices` and run `sudo ./bootstrap.sh` again.

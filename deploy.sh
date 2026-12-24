@@ -4,7 +4,7 @@
 #
 # Needs settings.yml here, and the key accepted for root on the server. It always
 # leaves SSH open to the internet, key-only, so a VPN problem cannot lock you out.
-# Close it afterwards with public_ssh: false, once SSH works over the VPN.
+# To close it later, see public_ssh in settings.yml.
 set -euo pipefail
 cd "$(dirname "$0")"
 server=$1 key=$2

@@ -21,10 +21,10 @@ the right section. How to use the platform is in the [README](../README.md).
 
 ## Security
 
-- **Everything sits behind a VPN (WireGuard).** Only its UDP port should answer on
-  the internet. Each device makes its own key and shares only the public half.
-- **SSH: one admin account, keys only.** `lock_ssh` and `public_ssh` are separate
-  settings that you turn on after testing, because each can lock you out.
+- **Everything except SSH sits behind a VPN (WireGuard).** Each device makes its own key and shares only the public half.
+- **SSH stays open to the internet as the backup way in,** for one admin account
+  with a key, never a password. We closed it once and a VPN fault locked us out.
+  `public_ssh: false` closes it, if you have a rescue console you trust.
 - **Three accounts without login: `osh-platform`, `osh-ci`, `osh-apps`.** A break-in
   through one does not reach the others.
 - **Only root can reach the provider's metadata address,** which can hold passwords.
