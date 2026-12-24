@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# Answers only for our own domain, and only to devices on the VPN.
+interface=wg0
+except-interface=lo
+bind-dynamic
+no-resolv
+no-hosts
+address=/{{ domain }}/10.77.0.1

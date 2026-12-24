@@ -1,0 +1,10 @@
+---
+- name: Restart VPN
+  ansible.builtin.systemd_service:
+    name: wg-quick@wg0
+    state: restarted
+
+- name: Restart DNS
+  ansible.builtin.systemd_service:
+    name: dnsmasq
+    state: restarted

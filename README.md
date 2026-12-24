@@ -7,9 +7,10 @@ all behind a VPN.
 **Status: early.**
 
 - **Works today:** the base server, meaning accounts, firewall, SSH lockdown, swap,
-  automatic security updates and Podman for running containers. See [Install the server](#install-the-server).
+  automatic security updates, Podman for running containers, and a VPN with
+  private DNS. See [Install the server](#install-the-server).
 - **Not built yet:** everything in the [developer guide](#developer-guide): Git
-  hosting, CI, the registry, the INT and PROD environments and the VPN. The guide is the
+  hosting, CI, the registry, and the INT and PROD environments. The guide is the
   agreed design, written first so that we build to it.
 
 ## Developer guide
@@ -46,7 +47,7 @@ Every project gets both.
 1. Install Git and either Podman or Docker, with Compose.
 2. Ask an admin for an account on `https://git.example.com`. Sign in and turn on
    two-factor authentication.
-3. Connect to the VPN with the file the admin gives you, and install the server's
+3. [Connect to the VPN](#connect-a-device-to-the-vpn), and install the server's
    root certificate so your computer trusts its HTTPS addresses.
 4. Add your SSH public key under **Settings > SSH / GPG Keys**.
 5. Only if you need to pull images: create an access token under
@@ -179,6 +180,38 @@ key, and a rescue console from your provider in case you lock yourself out.
 
 Run `sudo ./bootstrap.sh` again whenever you change `settings.yml` or update this
 folder. It changes only what differs.
+
+### Connect a device to the VPN
+
+1. Install [WireGuard](https://www.wireguard.com/install/) on the device and create
+   an empty tunnel. It makes a key pair. The private key never leaves the device.
+2. On the server, add the device's name, **public** key and an unused address to
+   `vpn_devices` in `settings.yml`, then run `sudo ./bootstrap.sh`. It prints the
+   server's public key.
+3. In the device's tunnel, keep the `PrivateKey` line and fill in the rest:
+
+   ```ini
+   [Interface]
+   PrivateKey = (already filled in, leave it)
+   Address = 10.77.0.2/32
+
+   [Peer]
+   PublicKey = (the server's public key)
+   Endpoint = (the server's public IP address):51820
+   AllowedIPs = 10.77.0.0/24
+   ```
+
+4. Tell the device to ask the server for names under your domain. On Windows, run
+   this once in PowerShell as administrator, with your own domain:
+
+   ```powershell
+   Add-DnsClientNrptRule -Namespace ".example.com" -NameServers "10.77.0.1"
+   ```
+
+Only traffic to the server uses the VPN. To remove a device, delete it from
+`vpn_devices` and run `sudo ./bootstrap.sh` again.
+
+### Reboots
 
 After kernel updates the server needs a reboot, which it does not do by itself:
 `ls /run/reboot-required` shows whether one is due.

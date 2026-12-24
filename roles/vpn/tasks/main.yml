@@ -1,0 +1,64 @@
+---
+- name: Check the VPN settings
+  ansible.builtin.assert:
+    that:
+      - domain | length > 0
+      - vpn_devices | rejectattr('public_key', 'match', '^[A-Za-z0-9+/]{43}=$') | length == 0
+      - vpn_devices | rejectattr('address', 'match', '^10\.77\.0\.\d+$') | length == 0
+      - vpn_devices | selectattr('address', 'equalto', '10.77.0.1') | length == 0
+      - vpn_devices | map(attribute='address') | unique | length == vpn_devices | length
+    fail_msg: >-
+      Set domain in settings.yml, and give every VPN device a public key and its
+      own address from 10.77.0.2 to 10.77.0.254.
+
+- name: Create the DNS settings folder
+  ansible.builtin.file:
+    path: /etc/dnsmasq.d
+    state: directory
+    mode: "0755"
+
+# Written before the install: with its default settings dnsmasq would try to
+# take port 53 on every address and clash with systemd-resolved.
+- name: Write the private DNS settings
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: /etc/dnsmasq.d/openselfhosting.conf
+    mode: "0644"
+  notify: Restart DNS
+
+- name: Install WireGuard and dnsmasq
+  ansible.builtin.apt:
+    name:
+      - dnsmasq
+      - wireguard-tools
+
+- name: Create the server's VPN key
+  ansible.builtin.shell: umask 077 && wg genkey > /etc/wireguard/server.key
+  args:
+    creates: /etc/wireguard/server.key
+
+- name: Write the VPN settings
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/wg0.conf
+    mode: "0600"
+  notify: Restart VPN
+
+- name: Turn on the VPN and private DNS
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - wg-quick@wg0
+    - dnsmasq
+
+- name: Read the server's public key
+  ansible.builtin.shell: wg pubkey < /etc/wireguard/server.key
+  register: vpn_public_key
+  changed_when: false
+  check_mode: false
+
+- name: Show what devices need to connect
+  ansible.builtin.debug:
+    msg: "VPN server public key: {{ vpn_public_key.stdout }}"

@@ -12,3 +12,14 @@ admin_ssh_keys:
 lock_ssh: false
 
 swap_gb: 4
+
+# Points at this server in public DNS. Services get names under it, such as
+# git.example.com, which only work on the VPN.
+domain: example.com
+
+# Devices allowed on the VPN. Create the key pair in the device's WireGuard app
+# and copy only the public key here. Give each its own address: 10.77.0.2 to .254.
+vpn_devices:
+  - name: my-laptop
+    public_key: paste-the-public-key-here
+    address: 10.77.0.2
