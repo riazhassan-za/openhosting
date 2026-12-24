@@ -57,6 +57,11 @@ the right section. How to use the platform is in the [README](../README.md).
 - **Build once, promote the same image.** Merging to `main` updates INT. Tagging a
   commit that worked on INT releases it to PROD.
 - **The server pulls new images.** CI never holds a login to the server.
+- **Our own small deploy script, not Podman's auto-update.** Auto-update can roll
+  back too, but then tries the same broken image again at every check. Ours skips it
+  until a new one arrives, and reports the result so that CI can fail the job.
+- **Release tags must be protected in each project.** The PROD check only asks
+  whether the image worked on INT, not who made the tag.
 
 ## Left out for now
 

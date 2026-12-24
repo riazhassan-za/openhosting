@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for new versions of apps
+ConditionUser=osh-apps
+
+[Timer]
+OnStartupSec=30
+OnUnitInactiveSec=15
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target

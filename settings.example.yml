@@ -25,6 +25,17 @@ domain: example.com
 forgejo_admin_name: your-name
 forgejo_admin_email: you@example.com
 
+# Your projects. Each gets INT and PROD. Until you have one, use: apps: []
+apps:
+  - name: myapp # also its address: myapp-int.example.com and myapp.example.com
+    repo: team/myapp # where it lives in Forgejo
+    port: 8100 # any free even number; PROD uses the next one up
+    database: true # gives each environment its own PostgreSQL
+    env: # settings that are not secret
+      int:
+        FEATURE_SEARCH: "true"
+      prod: {}
+
 # Devices allowed on the VPN. Create the key pair in the device's WireGuard app
 # and copy only the public key here. Give each its own address: 10.77.0.2 to .254.
 vpn_devices:

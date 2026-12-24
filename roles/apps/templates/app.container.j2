@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+{% set name = item.0.name ~ '-' ~ item.1 %}
+[Unit]
+Description={{ name }}
+{% if item.0.database | default(false) %}
+Requires={{ name }}-db.service
+After={{ name }}-db.service
+{% endif %}
+
+[Container]
+ContainerName={{ name }}
+# Set by osh-deploy, so a restart never picks up an untested image.
+Image=localhost/{{ name }}:current
+Pull=never
+Network={{ name }}.network
+PublishPort=127.0.0.1:{{ item.0.port + (1 if item.1 == 'prod' else 0) }}:8080
+Volume={{ name }}-data:/data
+EnvironmentFile=/etc/openselfhosting/apps/{{ name }}.env
+{% if item.0.database | default(false) %}
+EnvironmentFile=/etc/openselfhosting/apps/{{ name }}-url.env
+{% endif %}
+NoNewPrivileges=true
+
+[Service]
+# Nothing to run until the first version has been built.
+ExecCondition=/usr/bin/podman image exists localhost/{{ name }}:current
+# The version only counts as started once it answers here.
+ExecStartPost=/usr/bin/curl -fsS -o /dev/null --max-time 3 --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:{{ item.0.port + (1 if item.1 == 'prod' else 0) }}/healthz
+Restart=always
+RestartSec=10
+TimeoutStartSec=300
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,28 @@
+# Tests every pull request. On main, also builds the image and puts it on INT.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  APP: myapp # the app's name in the server's settings.yml
+
+jobs:
+  ci:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test
+      - name: Build and deploy to INT
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          registry=${GITHUB_SERVER_URL#https://}
+          image=$(echo "$registry/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "$TOKEN" | buildah login -u token --password-stdin "$registry"
+          buildah build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image:$GITHUB_SHA" .
+          buildah push "$image:$GITHUB_SHA"
+          buildah push "$image:$GITHUB_SHA" "docker://$image:int"
+          wait-for-deploy "$APP-int" "$GITHUB_SHA"
+          skopeo copy "docker://$image:$GITHUB_SHA" "docker://$image:tested-$GITHUB_SHA"

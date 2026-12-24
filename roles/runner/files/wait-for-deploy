@@ -1,0 +1,16 @@
+#!/bin/sh
+# Waits until the server runs a commit. Fails if that version did not start.
+# Usage: wait-for-deploy <app>-<int|prod> <commit>
+url=https://deploy.${GITHUB_SERVER_URL#https://git.}/$1.json
+for _ in $(seq 120); do
+  status=$(curl -fsS "$url" 2>/dev/null) || status='{}'
+  if [ "$(echo "$status" | jq -r .wanted)" = "$2" ]; then
+    case $(echo "$status" | jq -r .state) in
+      ok) echo "$1 is running $2"; exit 0 ;;
+      failed) echo "$1 could not start $2 and went back to: $(echo "$status" | jq -r .running)"; exit 1 ;;
+    esac
+  fi
+  sleep 5
+done
+echo "Gave up waiting for $1. Is the app in the server's settings.yml?"
+exit 1

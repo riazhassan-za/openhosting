@@ -1,0 +1,5 @@
+---
+# A version that failed may work with the new settings, so allow it another try.
+- name: Forget failed versions
+  ansible.builtin.shell: rm -f /home/osh-apps/deploy/*.bad
+  changed_when: true

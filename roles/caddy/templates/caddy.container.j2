@@ -10,6 +10,7 @@ Image=docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf
 # services published on 127.0.0.1.
 Network=host
 Volume=/etc/openselfhosting/caddy:/etc/caddy:ro
+Volume=/var/lib/openselfhosting/deploy:/srv/deploy:ro
 Volume=caddy-data:/data
 ReadOnly=true
 NoNewPrivileges=true

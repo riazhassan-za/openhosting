@@ -1,0 +1,7 @@
+[Unit]
+Description=Start new versions of apps
+ConditionUser=osh-apps
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/osh-deploy

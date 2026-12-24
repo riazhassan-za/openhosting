@@ -29,9 +29,12 @@
 
 - name: Write the recipe for the CI job image
   ansible.builtin.copy:
-    src: Containerfile
-    dest: /etc/openselfhosting/runner/Containerfile
+    src: "{{ item }}"
+    dest: "/etc/openselfhosting/runner/{{ item }}"
     mode: "0644"
+  loop:
+    - Containerfile
+    - wait-for-deploy
   register: runner_recipe
 
 - name: Add our certificate authority to the recipe

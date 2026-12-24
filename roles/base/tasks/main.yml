@@ -17,6 +17,7 @@
   ansible.builtin.apt:
     name:
       - acl # lets Ansible act as the unprivileged service accounts
+      - curl
       - nftables
       - sudo
       - systemd-timesyncd

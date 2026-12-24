@@ -1,0 +1,28 @@
+# Tagging a commit v1.2.3 puts the image that worked on INT onto PROD.
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  APP: myapp # the app's name in the server's settings.yml
+
+jobs:
+  release:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to PROD
+        env:
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          registry=${GITHUB_SERVER_URL#https://}
+          image=$(echo "$registry/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "$TOKEN" | skopeo login -u token --password-stdin "$registry"
+          if ! skopeo inspect "docker://$image:tested-$commit" >/dev/null; then
+            echo "Refused: $commit has not worked on INT."
+            exit 1
+          fi
+          skopeo copy "docker://$image:tested-$commit" "docker://$image:$GITHUB_REF_NAME"
+          skopeo copy "docker://$image:tested-$commit" "docker://$image:prod"
+          wait-for-deploy "$APP-prod" "$commit"

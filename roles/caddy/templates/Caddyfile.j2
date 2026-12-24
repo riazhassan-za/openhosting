@@ -18,3 +18,20 @@
 git.{{ domain }} {
 	reverse_proxy 127.0.0.1:3000
 }
+
+# Which version each app runs. CI reads this to see whether a deploy worked.
+deploy.{{ domain }} {
+	root * /srv/deploy
+	header Cache-Control no-store
+	file_server
+}
+{% for app in apps %}
+
+{{ app.name }}-int.{{ domain }} {
+	reverse_proxy 127.0.0.1:{{ app.port }}
+}
+
+{{ app.name }}.{{ domain }} {
+	reverse_proxy 127.0.0.1:{{ app.port + 1 }}
+}
+{% endfor %}

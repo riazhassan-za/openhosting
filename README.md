@@ -8,18 +8,17 @@ all behind a VPN.
 
 - **Works today:** the base server, meaning accounts, firewall, SSH lockdown, swap,
   automatic security updates, Podman for running containers, a VPN with
-  private DNS, Forgejo for Git, pull requests and the container registry, and a CI
-  runner that tests code and builds images. See [Install the server](#install-the-server).
-- **Not built yet:** the ready-made project template, security scans, and the INT
-  and PROD environments. The
+  private DNS, Forgejo for Git, pull requests and the container registry, a CI
+  runner that tests code and builds images, and INT and PROD for every project. See [Install the server](#install-the-server).
+- **Not built yet:** security scans, monitoring and backups. Until there are
+  backups, keep nothing here that you cannot lose. The
   [developer guide](#developer-guide) is the agreed design for the whole workflow,
   written first so that we build to it.
 
 ## Developer guide
 
-> **Partly available.** Today you can clone, push, merge pull requests, and run
-> tests and image builds in CI. Security scans, INT and PROD are still to come.
-> Remove this note once the steps below have been tested from start to finish.
+> Everything here works today except the automatic scans for leaked secrets and
+> known vulnerabilities, which are still to come.
 
 You write and run code on your own computer. The server stores it, tests it,
 builds it and runs it. You never log in to the server to deploy: you merge pull
@@ -125,7 +124,8 @@ features and the first for changes that break existing use.
 ### When something goes wrong
 
 - **A new version will not start:** the server goes back to the previous image by
-  itself, on INT and PROD.
+  itself, on INT and PROD, and the CI job fails. The app is down for about half a
+  minute while the server gives the new version a chance.
 - **It starts but misbehaves in PROD:** open the last good version's release run
   under **Actions** and re-run it. That puts its image back. If the problem is
   behind a flag, turning the flag off is quicker.
@@ -141,55 +141,68 @@ features and the first for changes that break existing use.
 |---|---|
 | `Containerfile` | Builds the one image used everywhere |
 | `compose.yml` and `.env.example` | Runs the project on your computer |
-| `.forgejo/workflows/` | Tests, builds and releases; copy it from the sample project |
+| `.forgejo/workflows/` | Tests, builds and releases; copy it from [example-app](example-app) |
 | Automated tests | There is no separate QA stage, so these are the safety net |
+| Listens on the port in `PORT` (8080 on the server) | The server sends visitors there |
 | A `/healthz` address that returns 200 when ready | Tells the server whether a new version works |
 | Settings read from environment variables | Lets one image run on both INT and PROD |
+
+The server passes in `APP_ENV` (`int` or `prod`) and, if the project has a database,
+`DATABASE_URL`. Files the app must keep go in `/data`. Each app may use up to 512 MB
+of memory, plus 256 MB for its database.
 
 Never commit secrets. Give an admin the values for each environment: they are
 stored encrypted and passed to the app as environment variables.
 
-### Write a CI workflow
+### How CI works
 
-Put this in `.forgejo/workflows/ci.yml` and change the test command. It tests
-every push and pull request, and builds an image from `main` only.
+[example-app](example-app) is a small working project to copy. It has two workflows:
 
-```yaml
-on:
-  push:
-    branches: [main]
-  pull_request:
-jobs:
-  ci:
-    runs-on: docker
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./test.sh
-      - if: github.ref == 'refs/heads/main'
-        env:
-          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-        run: |
-          registry=${GITHUB_SERVER_URL#https://}
-          image=$registry/${{ github.repository }}:${{ github.sha }}
-          echo "$TOKEN" | buildah login -u ${{ github.actor }} --password-stdin "$registry"
-          buildah build -t "$image" .
-          buildah push "$image"
-```
+- **`ci.yml`** tests every pull request. After a merge to `main` it also builds the
+  image, puts it on INT, waits until INT is healthy and marks the image as tested.
+- **`release.yml`** runs when you push a `v*` tag. It puts that commit's tested image
+  on PROD, or refuses if there is none.
 
-- **Registry token:** the automatic job token cannot push images. Create an access
-  token with package write access and save it under the project's or group's
-  **Settings > Actions > Secrets** as `REGISTRY_TOKEN`. `github.actor` is whoever
-  pushed, so replace it with the token owner's name if others push too.
-- **What jobs run in:** a container with Node, Git, Buildah, curl and jq. There is
-  no Docker, so build images with `buildah`.
-- **Limits:** one job at a time, one hour at most, and 3 GB of memory for all of CI.
+Jobs run in a container with Node, Git, Buildah, Skopeo, curl and jq. There is no
+Docker, so build images with `buildah`. One job runs at a time, for an hour at most,
+and all of CI shares 3 GB of memory.
 
 ### Add a project
 
-1. Create the repository from the sample project.
-2. Ask an admin to add it to the server's settings and run `sudo ./bootstrap.sh`.
-   That creates INT and PROD, with their addresses and databases.
-3. Merge a first pull request and check that it appears on INT.
+**In Forgejo:**
+
+1. Create the repository, copy in the files from [example-app](example-app), and set
+   `APP` in both workflows to the project's name.
+2. Create an access token with package write access. Save it under **Settings >
+   Actions > Secrets** as `REGISTRY_TOKEN`. The automatic job token cannot push
+   images.
+3. Under **Settings > Branches**, protect `main` so nobody pushes to it directly.
+4. Under **Settings > Tags**, protect `v*` and list your release managers. Without
+   this, anyone who can push can release to PROD.
+
+**On the server, as admin:**
+
+5. Add the project under `apps` in `settings.yml`. If it has secrets, run
+   `sudo ansible-vault edit --vault-password-file .vault-pass vault.yml` and add:
+
+   ```yaml
+   app_secrets:
+     myapp:
+       int:
+         API_KEY: value-for-int
+       prod:
+         API_KEY: value-for-prod
+   ```
+
+6. Run `sudo ./bootstrap.sh`. That creates INT and PROD, with their addresses and
+   databases.
+
+Then merge a first pull request and check that it appears on INT. If the repository
+belongs to a private organisation, add the `osh-deploy` user to it with read access,
+or the server cannot fetch the images.
+
+Taking a project out of `settings.yml` removes its addresses and stops updates, but
+leaves its containers and data on the server for you to delete.
 
 ### Who does what
 

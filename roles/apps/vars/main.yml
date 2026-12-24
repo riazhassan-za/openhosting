@@ -1,0 +1,5 @@
+---
+apps_uid: "{{ ansible_facts.getent_passwd['osh-apps'][1] }}"
+apps_units: "/etc/containers/systemd/users/{{ apps_uid }}"
+# Every app paired with every environment: item.0 is the app, item.1 int or prod.
+apps_instances: "{{ apps | product(['int', 'prod']) | list }}"

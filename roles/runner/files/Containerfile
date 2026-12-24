@@ -2,11 +2,14 @@
 # node 24-trixie-slim
 FROM docker.io/library/node@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 RUN apt-get update \
- && apt-get install -y --no-install-recommends buildah ca-certificates curl git jq netavark \
+ && apt-get install -y --no-install-recommends buildah ca-certificates curl git jq netavark skopeo \
  && rm -rf /var/lib/apt/lists/*
+COPY --chmod=755 wait-for-deploy /usr/local/bin/
 COPY ca.crt /usr/local/share/ca-certificates/openselfhosting.crt
 RUN update-ca-certificates
 # Lets Buildah build images inside a job without extra privileges.
 RUN printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' > /etc/containers/storage.conf
 ENV BUILDAH_ISOLATION=chroot
+# One place for registry logins, so Buildah and Skopeo share them.
+ENV REGISTRY_AUTH_FILE=/run/registry-auth.json
 ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/openselfhosting.crt

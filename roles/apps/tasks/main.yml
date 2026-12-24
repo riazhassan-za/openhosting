@@ -1,0 +1,177 @@
+---
+- name: Check the apps
+  ansible.builtin.assert:
+    that:
+      - apps | rejectattr('name', 'match', '^[a-z][a-z0-9-]*$') | length == 0
+      - apps | selectattr('name', 'match', '^(git|deploy|.*-int|.*-prod)$') | length == 0
+      - apps | map(attribute='name') | unique | length == apps | length
+      - apps | map(attribute='port') | select('odd') | length == 0
+      - apps | map(attribute='port') | unique | length == apps | length
+    fail_msg: >-
+      Each app needs its own name (lowercase letters, digits and dashes; not git,
+      deploy, or ending in -int or -prod) and its own even port number.
+
+- name: Look up the apps account
+  ansible.builtin.getent:
+    database: passwd
+    key: osh-apps
+
+- name: Create the folders for services and settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ apps_units }}"
+    - /etc/openselfhosting/apps
+
+- name: Create the folder for the registry login
+  ansible.builtin.file:
+    path: "/home/osh-apps/{{ item }}"
+    state: directory
+    owner: osh-apps
+    group: osh-apps
+    mode: "0700"
+  loop:
+    - .config
+    - .config/containers
+
+# A Forgejo account that can only read packages, used to fetch app images.
+- name: Let the apps account fetch images
+  ansible.builtin.shell: |
+    set -euo pipefail
+    forgejo() {
+      runuser -u osh-platform -- env HOME=/home/osh-platform \
+        XDG_RUNTIME_DIR=/run/user/$(id -u osh-platform) \
+        podman exec forgejo forgejo admin user "$@"
+    }
+    forgejo list | grep -w osh-deploy > /dev/null || forgejo create --username osh-deploy \
+      --email osh-deploy@{{ domain }} --random-password --must-change-password=false
+    token=$(forgejo generate-access-token --username osh-deploy \
+      --token-name "server-$(date +%s)" --scopes read:package --raw | tail -n 1)
+    printf %s "$token" | runuser -u osh-apps -- env HOME=/home/osh-apps \
+      XDG_RUNTIME_DIR=/run/user/$(id -u osh-apps) podman login \
+      --authfile /home/osh-apps/.config/containers/auth.json \
+      -u osh-deploy --password-stdin git.{{ domain }}
+  args:
+    executable: /bin/bash
+    chdir: /
+    creates: /home/osh-apps/.config/containers/auth.json
+  no_log: true
+
+- name: Install the deploy script
+  ansible.builtin.copy:
+    src: osh-deploy
+    dest: /usr/local/bin/osh-deploy
+    mode: "0755"
+
+- name: Install the deploy timer
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/user/{{ item }}"
+    mode: "0644"
+  loop:
+    - osh-deploy.service
+    - osh-deploy.timer
+
+- name: List the images to follow
+  ansible.builtin.copy:
+    dest: /etc/openselfhosting/apps/list
+    content: |
+      # service, and the image it follows
+      {% for app, env in apps_instances %}
+      {{ app.name }}-{{ env }} git.{{ domain }}/{{ app.repo | lower }}:{{ env }}
+      {% endfor %}
+    mode: "0644"
+
+- name: Make a password for each app database
+  ansible.builtin.shell: |
+    set -eu
+    umask 077
+    password=$(openssl rand -hex 24)
+    echo "DATABASE_URL=postgres://app:$password@{{ apps_instance }}-db:5432/app" > {{ apps_instance }}-url.env
+    echo "POSTGRES_PASSWORD=$password" > {{ apps_instance }}-db.env
+    chown osh-apps: {{ apps_instance }}-url.env {{ apps_instance }}-db.env
+  args:
+    chdir: /etc/openselfhosting/apps
+    creates: "/etc/openselfhosting/apps/{{ apps_instance }}-db.env"
+  vars:
+    apps_instance: "{{ item.0.name }}-{{ item.1 }}"
+  loop: "{{ apps_instances }}"
+  loop_control:
+    label: "{{ item.0.name }}-{{ item.1 }}"
+  when: item.0.database | default(false)
+
+- name: Write each app's settings
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: "/etc/openselfhosting/apps/{{ item.0.name }}-{{ item.1 }}.env"
+    owner: osh-apps
+    group: osh-apps
+    mode: "0400"
+  loop: "{{ apps_instances }}"
+  loop_control:
+    label: "{{ item.0.name }}-{{ item.1 }}"
+  register: apps_env
+  no_log: true
+  notify: Forget failed versions
+
+- name: Write each app's network
+  ansible.builtin.copy:
+    dest: "{{ apps_units }}/{{ item.0.name }}-{{ item.1 }}.network"
+    content: |
+      [Network]
+      NetworkName={{ item.0.name }}-{{ item.1 }}
+    mode: "0644"
+  loop: "{{ apps_instances }}"
+  loop_control:
+    label: "{{ item.0.name }}-{{ item.1 }}"
+
+- name: Write each app's database service
+  ansible.builtin.template:
+    src: app-db.container.j2
+    dest: "{{ apps_units }}/{{ item.0.name }}-{{ item.1 }}-db.container"
+    mode: "0644"
+  loop: "{{ apps_instances }}"
+  loop_control:
+    label: "{{ item.0.name }}-{{ item.1 }}"
+  when: item.0.database | default(false)
+
+- name: Write each app's service
+  ansible.builtin.template:
+    src: app.container.j2
+    dest: "{{ apps_units }}/{{ item.0.name }}-{{ item.1 }}.container"
+    mode: "0644"
+  loop: "{{ apps_instances }}"
+  loop_control:
+    label: "{{ item.0.name }}-{{ item.1 }}"
+  register: apps_service
+  notify: Forget failed versions
+
+- name: Restart apps whose settings changed
+  become: true
+  become_user: osh-apps
+  ansible.builtin.systemd_service:
+    name: "{{ item.0.item.0.name }}-{{ item.0.item.1 }}"
+    scope: user
+    daemon_reload: true
+    state: restarted
+    no_block: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ apps_uid }}"
+  loop: "{{ apps_env.results | zip(apps_service.results) | list }}"
+  loop_control:
+    label: "{{ item.0.item.0.name }}-{{ item.0.item.1 }}"
+  when: item.0 is changed or item.1 is changed
+
+- name: Keep looking for new versions
+  become: true
+  become_user: osh-apps
+  ansible.builtin.systemd_service:
+    name: osh-deploy.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ apps_uid }}"

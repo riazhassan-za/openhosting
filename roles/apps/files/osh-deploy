@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Runs as osh-apps every few seconds. When CI moves an app's int or prod tag to a
+# new image, starts that image. If it does not become healthy, puts the old one
+# back and leaves the bad image alone until a different one arrives.
+set -uo pipefail
+export REGISTRY_AUTH_FILE=$HOME/.config/containers/auth.json
+state=$HOME/deploy public=/var/lib/openselfhosting/deploy
+mkdir -p "$state"
+
+revision() { podman image inspect -f '{{index .Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null; }
+report() { # name, state, wanted commit, running commit
+  printf '{"state":"%s","wanted":"%s","running":"%s"}\n' "$2" "$3" "$4" > "$state/$1.json"
+  install -m 644 "$state/$1.json" "$public/$1.json"
+}
+
+while read -r name image; do
+  [ "$name" != "#" ] || continue
+  new=$(podman pull -q "$image" 2>/dev/null) || continue # not built yet, or registry away
+  current=localhost/$name:current
+  old=$(podman image inspect -f '{{.Id}}' "$current" 2>/dev/null) || old=""
+  [ "$new" != "$old" ] || continue
+  [ "$new" != "$(cat "$state/$name.bad" 2>/dev/null)" ] || continue
+
+  wanted=$(revision "$new")
+  running=""
+  [ -z "$old" ] || running=$(revision "$old")
+  echo "$name: deploying $wanted"
+  report "$name" deploying "$wanted" "$running"
+  podman tag "$new" "$current"
+  if systemctl --user restart "$name.service"; then
+    rm -f "$state/$name.bad"
+    report "$name" ok "$wanted" "$wanted"
+    echo "$name: running $wanted"
+  else
+    echo "$new" > "$state/$name.bad"
+    if [ -n "$old" ]; then
+      podman tag "$old" "$current"
+      systemctl --user restart "$name.service"
+    else
+      systemctl --user stop "$name.service"
+      podman untag "$current"
+    fi
+    report "$name" failed "$wanted" "$running"
+    echo "$name: $wanted did not become healthy, back to ${running:-nothing}"
+  fi
+done < /etc/openselfhosting/apps/list
+podman image prune -f >/dev/null
