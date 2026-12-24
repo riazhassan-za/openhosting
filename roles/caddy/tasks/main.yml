@@ -1,0 +1,83 @@
+---
+- name: Let services without root use ports 80 and up
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: "80"
+    sysctl_file: /etc/sysctl.d/60-openselfhosting.conf
+
+- name: Create the Caddy settings folder
+  ansible.builtin.file:
+    path: /etc/openselfhosting/caddy
+    state: directory
+    mode: "0755"
+
+# The authority may only vouch for names under our domain, so its key cannot be
+# used to fake other websites on devices that trust it.
+- name: Create the private certificate authority
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - ec
+      - -pkeyopt
+      - ec_paramgen_curve:P-256
+      - -nodes
+      - -days
+      - "3650"
+      - -subj
+      - "/CN={{ domain }} private CA"
+      - -addext
+      - basicConstraints=critical,CA:TRUE
+      - -addext
+      - keyUsage=critical,keyCertSign,cRLSign
+      - -addext
+      - >-
+        nameConstraints=critical,permitted;DNS:{{ domain }},excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::
+      - -keyout
+      - /etc/openselfhosting/caddy/ca.key
+      - -out
+      - /etc/openselfhosting/caddy/ca.crt
+    creates: /etc/openselfhosting/caddy/ca.crt
+
+- name: Let only Caddy read the authority's key
+  ansible.builtin.file:
+    path: /etc/openselfhosting/caddy/ca.key
+    owner: osh-platform
+    group: osh-platform
+    mode: "0400"
+
+- name: Trust the authority on this server
+  ansible.builtin.copy:
+    remote_src: true
+    src: /etc/openselfhosting/caddy/ca.crt
+    dest: /usr/local/share/ca-certificates/openselfhosting.crt
+    mode: "0644"
+  register: caddy_trust
+
+- name: Refresh the trusted certificates
+  ansible.builtin.command: update-ca-certificates
+  when: caddy_trust is changed # noqa: no-handler
+  changed_when: true
+
+# Containers inherit this file, so CI jobs find the server too.
+- name: Let this server find its own services
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^10\.77\.0\.1\s'
+    line: "10.77.0.1 git.{{ domain }}"
+
+- name: Write the Caddy settings
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/openselfhosting/caddy/Caddyfile
+    mode: "0644"
+  notify: Restart Caddy
+
+- name: Write the Caddy service
+  ansible.builtin.template:
+    src: caddy.container.j2
+    dest: "{{ caddy_units }}/caddy.container"
+    mode: "0644"
+  notify: Restart Caddy

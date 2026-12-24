@@ -1,0 +1,80 @@
+---
+- name: Store the passwords for Forgejo's containers
+  become: true
+  become_user: osh-platform
+  containers.podman.podman_secret:
+    name: "{{ item.name }}"
+    data: "{{ item.data }}"
+    skip_existing: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ forgejo_uid }}"
+  loop:
+    - name: forgejo_db_password
+      data: "{{ forgejo_db_password }}"
+    - name: forgejo_secret_key
+      data: "{{ forgejo_secret_key }}"
+  no_log: true
+
+- name: Write the Forgejo services
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ forgejo_units }}/{{ item }}"
+    mode: "0644"
+  loop:
+    - forgejo.network
+    - forgejo-db.container
+    - forgejo.container
+  notify: Restart Forgejo
+
+- name: Start everything that changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Check that the platform services are running
+  become: true
+  become_user: osh-platform
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    daemon_reload: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ forgejo_uid }}"
+  loop:
+    - forgejo-db
+    - forgejo
+    - caddy
+
+- name: List the Forgejo admins
+  become: true
+  become_user: osh-platform
+  ansible.builtin.command: podman exec forgejo forgejo admin user list --admin
+  args:
+    chdir: /
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ forgejo_uid }}"
+  register: forgejo_admins
+  changed_when: false
+
+- name: Create the first Forgejo admin
+  become: true
+  become_user: osh-platform
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - forgejo
+      - forgejo
+      - admin
+      - user
+      - create
+      - --admin
+      - --username={{ forgejo_admin_name }}
+      - --email={{ forgejo_admin_email }}
+      - --password={{ forgejo_admin_password }}
+      - --must-change-password
+    chdir: /
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ forgejo_uid }}"
+  when: forgejo_admins.stdout_lines | length <= 1
+  changed_when: true
+  no_log: true

@@ -1,0 +1,3 @@
+---
+forgejo_uid: "{{ ansible_facts.getent_passwd['osh-platform'][1] }}"
+forgejo_units: "/etc/containers/systemd/users/{{ forgejo_uid }}"

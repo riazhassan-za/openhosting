@@ -7,16 +7,17 @@ all behind a VPN.
 **Status: early.**
 
 - **Works today:** the base server, meaning accounts, firewall, SSH lockdown, swap,
-  automatic security updates, Podman for running containers, and a VPN with
-  private DNS. See [Install the server](#install-the-server).
-- **Not built yet:** everything in the [developer guide](#developer-guide): Git
-  hosting, CI, the registry, and the INT and PROD environments. The guide is the
-  agreed design, written first so that we build to it.
+  automatic security updates, Podman for running containers, a VPN with
+  private DNS, and Forgejo for Git, pull requests and the container registry. See [Install the server](#install-the-server).
+- **Not built yet:** CI, and the INT and PROD environments. The
+  [developer guide](#developer-guide) is the agreed design for the whole workflow,
+  written first so that we build to it.
 
 ## Developer guide
 
-> **Not available yet.** This describes how the platform will work. Remove this
-> note once the steps below have been tested from start to finish.
+> **Partly available.** You can clone, push and merge pull requests today. The
+> automatic checks, builds, INT and PROD are still to come. Remove this note once
+> the steps below have been tested from start to finish.
 
 You write and run code on your own computer. The server stores it, tests it,
 builds it and runs it. You never log in to the server to deploy: you merge pull
@@ -47,8 +48,9 @@ Every project gets both.
 1. Install Git and either Podman or Docker, with Compose.
 2. Ask an admin for an account on `https://git.example.com`. Sign in and turn on
    two-factor authentication.
-3. [Connect to the VPN](#connect-a-device-to-the-vpn), and install the server's
-   root certificate so your computer trusts its HTTPS addresses.
+3. [Connect to the VPN](#connect-a-device-to-the-vpn), and [install the server's
+   root certificate](#trust-the-servers-certificate) so your computer trusts its
+   HTTPS addresses.
 4. Add your SSH public key under **Settings > SSH / GPG Keys**.
 5. Only if you need to pull images: create an access token under
    **Settings > Applications**, then run `podman login git.example.com` and use
@@ -210,6 +212,40 @@ folder. It changes only what differs.
 
 Only traffic to the server uses the VPN. To remove a device, delete it from
 `vpn_devices` and run `sudo ./bootstrap.sh` again.
+
+### Trust the server's certificate
+
+The server signs its own HTTPS certificates. Each device needs the root
+certificate once. It is limited to names under your domain, so it cannot vouch
+for any other website.
+
+Copy `/etc/openselfhosting/caddy/ca.crt` from the server and install it as a
+trusted root. On Windows, this asks you to confirm:
+
+```powershell
+certutil -user -addstore Root ca.crt
+```
+
+Firefox may need it added separately, under **Settings > Certificates**.
+
+### First sign-in to Forgejo
+
+The first run makes up a password for `forgejo_admin_name`. Show it with:
+
+```bash
+cd /opt/openselfhosting
+sudo ansible-vault view --vault-password-file .vault-pass vault.yml | grep admin_password
+```
+
+Sign in at `https://git.example.com`. You will be asked to choose a new password
+and turn on two-factor authentication. Nobody can sign up by themselves: create
+accounts for others under **Site administration**.
+
+### Files to back up
+
+`settings.yml`, `vault.yml` and `.vault-pass` exist only on your server and are
+never committed. Keep copies somewhere safe: without them you cannot recover the
+data the passwords protect.
 
 ### Reboots
 

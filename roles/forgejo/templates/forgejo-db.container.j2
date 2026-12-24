@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Database for Forgejo
+
+[Container]
+ContainerName=forgejo-db
+# postgres 17-alpine
+Image=docker.io/library/postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+Network=forgejo.network
+Volume=forgejo-db:/var/lib/postgresql/data
+Environment=POSTGRES_USER=forgejo POSTGRES_DB=forgejo
+Secret=forgejo_db_password,type=env,target=POSTGRES_PASSWORD
+NoNewPrivileges=true
+HealthCmd=pg_isready -U forgejo -h 127.0.0.1
+HealthInterval=10s
+Notify=healthy
+
+[Service]
+Restart=always
+TimeoutStartSec=600
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target

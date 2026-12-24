@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Web entry point
+
+[Container]
+ContainerName=caddy
+# caddy 2-alpine
+Image=docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# The server's own network, so it can listen on the VPN address and reach
+# services published on 127.0.0.1.
+Network=host
+Volume=/etc/openselfhosting/caddy:/etc/caddy:ro
+Volume=caddy-data:/data
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+AddCapability=NET_BIND_SERVICE
+
+[Service]
+# Also covers starting before the VPN address exists after a reboot.
+Restart=always
+RestartSec=5
+TimeoutStartSec=600
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target

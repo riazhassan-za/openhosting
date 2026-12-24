@@ -12,6 +12,7 @@ table inet filter {
     tcp dport 22 accept
     udp dport 51820 accept comment "WireGuard"
     iifname wg0 meta l4proto { tcp, udp } th dport 53 accept comment "private DNS"
+    iifname wg0 tcp dport { 80, 443, 2222 } accept comment "web and Git"
   }
 
   chain forward {

@@ -1,0 +1,3 @@
+---
+caddy_uid: "{{ ansible_facts.getent_passwd['osh-platform'][1] }}"
+caddy_units: "/etc/containers/systemd/users/{{ caddy_uid }}"

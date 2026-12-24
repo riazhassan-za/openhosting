@@ -1,0 +1,49 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Forgejo
+Requires=forgejo-db.service
+After=forgejo-db.service
+
+[Container]
+ContainerName=forgejo
+# forgejo 15-rootless (long-term support)
+Image=codeberg.org/forgejo/forgejo@sha256:976f532ed1953db0464b45f7efacaf5a28da77b57cd2ce56fb5c00a4bc2d8507
+Network=forgejo.network
+PublishPort=127.0.0.1:3000:3000
+PublishPort=10.77.0.1:2222:2222
+Volume=forgejo-data:/var/lib/gitea
+Volume=forgejo-config:/etc/gitea
+Environment=FORGEJO__database__DB_TYPE=postgres
+Environment=FORGEJO__database__HOST=forgejo-db:5432
+Environment=FORGEJO__database__NAME=forgejo
+Environment=FORGEJO__database__USER=forgejo
+Secret=forgejo_db_password,type=env,target=FORGEJO__database__PASSWD
+Environment=FORGEJO__server__DOMAIN=git.{{ domain }}
+Environment=FORGEJO__server__ROOT_URL=https://git.{{ domain }}/
+Environment=FORGEJO__server__SSH_DOMAIN=git.{{ domain }}
+Environment=FORGEJO__server__START_SSH_SERVER=true
+Environment=FORGEJO__server__SSH_PORT=2222
+Environment=FORGEJO__server__SSH_LISTEN_PORT=2222
+Environment=FORGEJO__security__INSTALL_LOCK=true
+Secret=forgejo_secret_key,type=env,target=FORGEJO__security__SECRET_KEY
+Environment=FORGEJO__security__GLOBAL_TWO_FACTOR_REQUIREMENT=admin
+Environment=FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES=10.89.10.0/24
+Environment=FORGEJO__service__DISABLE_REGISTRATION=true
+Environment=FORGEJO__service__REQUIRE_SIGNIN_VIEW=true
+Environment=FORGEJO__openid__ENABLE_OPENID_SIGNIN=false
+Environment=FORGEJO__repository__DEFAULT_PRIVATE=private
+NoNewPrivileges=true
+DropCapability=all
+HealthCmd=curl -fsS -o /dev/null http://127.0.0.1:3000/api/healthz
+HealthInterval=10s
+HealthStartPeriod=120s
+Notify=healthy
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=600
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

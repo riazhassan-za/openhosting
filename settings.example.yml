@@ -17,6 +17,10 @@ swap_gb: 4
 # git.example.com, which only work on the VPN.
 domain: example.com
 
+# Your first Forgejo account. "admin" is reserved, so pick another name.
+forgejo_admin_name: your-name
+forgejo_admin_email: you@example.com
+
 # Devices allowed on the VPN. Create the key pair in the device's WireGuard app
 # and copy only the public key here. Give each its own address: 10.77.0.2 to .254.
 vpn_devices:

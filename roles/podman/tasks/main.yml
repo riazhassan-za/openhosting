@@ -16,3 +16,15 @@
     - osh-platform
     - osh-ci
     - osh-apps
+
+- name: Look up the platform account
+  ansible.builtin.getent:
+    database: passwd
+    key: osh-platform
+
+# Kept root-owned, so a break-in through a service cannot change how it runs.
+- name: Create the folder for the platform's services
+  ansible.builtin.file:
+    path: "/etc/containers/systemd/users/{{ ansible_facts.getent_passwd['osh-platform'][1] }}"
+    state: directory
+    mode: "0755"
