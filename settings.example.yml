@@ -11,6 +11,10 @@ admin_ssh_keys:
 # only with a key.
 lock_ssh: false
 
+# Leave true until SSH works over the VPN. Then set it to false and run again:
+# SSH stops answering on the internet.
+public_ssh: true
+
 swap_gb: 4
 
 # Points at this server in public DNS. Services get names under it, such as
