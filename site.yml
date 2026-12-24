@@ -11,5 +11,7 @@
     - vpn
     - caddy
     - forgejo
+    - scanner
     - runner
+    - renovate
     - apps

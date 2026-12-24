@@ -1,0 +1,58 @@
+---
+- name: Look up the CI account
+  ansible.builtin.getent:
+    database: passwd
+    key: osh-ci
+
+# It can only change repositories it has been added to.
+- name: Give Renovate a Forgejo account
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    forgejo() {
+      runuser -u osh-platform -- env HOME=/home/osh-platform \
+        XDG_RUNTIME_DIR=/run/user/$(id -u osh-platform) \
+        podman exec forgejo forgejo admin user "$@"
+    }
+    forgejo list | grep -w renovate > /dev/null || forgejo create --username renovate \
+      --email renovate@{{ domain }} --random-password --must-change-password=false
+    token=$(forgejo generate-access-token --username renovate \
+      --token-name "server-$(date +%s)" --raw \
+      --scopes write:repository,write:issue,read:user,read:organization | tail -n 1)
+    echo "RENOVATE_TOKEN=$token" > /etc/openselfhosting/renovate.env
+    chown osh-ci: /etc/openselfhosting/renovate.env
+  args:
+    executable: /bin/bash
+    chdir: /
+    creates: /etc/openselfhosting/renovate.env
+  no_log: true
+
+- name: Write Renovate's settings
+  ansible.builtin.template:
+    src: renovate.json.j2
+    dest: /etc/openselfhosting/renovate.json
+    mode: "0644"
+
+- name: Write Renovate's service
+  ansible.builtin.template:
+    src: renovate.container.j2
+    dest: "/etc/containers/systemd/users/{{ renovate_uid }}/renovate.container"
+    mode: "0644"
+
+- name: Write Renovate's timer
+  ansible.builtin.copy:
+    src: renovate.timer
+    dest: /etc/systemd/user/renovate.timer
+    mode: "0644"
+
+- name: Look for updates every day
+  become: true
+  become_user: osh-ci
+  ansible.builtin.systemd_service:
+    name: renovate.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ renovate_uid }}"

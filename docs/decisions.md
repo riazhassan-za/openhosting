@@ -48,6 +48,17 @@ the right section. How to use the platform is in the [README](../README.md).
   boundary is not a full barrier. *Revisit* if outsiders contribute: give CI its
   own machine.
 
+- **Scans block merging:** Gitleaks for secrets; Syft and Grype for known
+  vulnerabilities, but only high and critical ones that have a fix. Failing on
+  problems nobody can fix teaches people to ignore the scan.
+- **Grype, not Trivy.** Trivy's releases were hijacked in March 2026 to steal secrets
+  from CI. It has recovered, but Grype does the same job. All scanners are pinned by
+  digest either way.
+- **The server downloads the vulnerability list once a day** and shares it with CI
+  read-only. Unpacking its 4 GB inside a job took seven minutes.
+- **Renovate runs under the CI account** and can only change repositories it has been
+  added to. It waits a week before proposing a new version.
+
 ## Workflow
 
 - **Trunk-based development.** One long-lived branch, short-lived branches, and

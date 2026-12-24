@@ -9,16 +9,14 @@ all behind a VPN.
 - **Works today:** the base server, meaning accounts, firewall, SSH lockdown, swap,
   automatic security updates, Podman for running containers, a VPN with
   private DNS, Forgejo for Git, pull requests and the container registry, a CI
-  runner that tests code and builds images, and INT and PROD for every project. See [Install the server](#install-the-server).
-- **Not built yet:** security scans, monitoring and backups. Until there are
+  runner that tests, scans and builds, INT and PROD for every project, and a bot that
+  proposes dependency updates. See [Install the server](#install-the-server).
+- **Not built yet:** monitoring and backups. Until there are
   backups, keep nothing here that you cannot lose. The
   [developer guide](#developer-guide) is the agreed design for the whole workflow,
   written first so that we build to it.
 
 ## Developer guide
-
-> Everything here works today except the automatic scans for leaked secrets and
-> known vulnerabilities, which are still to come.
 
 You write and run code on your own computer. The server stores it, tests it,
 builds it and runs it. You never log in to the server to deploy: you merge pull
@@ -158,14 +156,44 @@ stored encrypted and passed to the app as environment variables.
 
 [example-app](example-app) is a small working project to copy. It has two workflows:
 
-- **`ci.yml`** tests every pull request. After a merge to `main` it also builds the
-  image, puts it on INT, waits until INT is healthy and marks the image as tested.
+- **`ci.yml`** checks every pull request: it looks for leaked secrets, runs the tests,
+  builds the image and scans it for known vulnerabilities. After a merge to `main` it
+  also puts the image on INT, waits until INT is healthy and marks it as tested. The
+  list of everything in the image (`sbom`) is attached to the run.
 - **`release.yml`** runs when you push a `v*` tag. It puts that commit's tested image
   on PROD, or refuses if there is none.
 
-Jobs run in a container with Node, Git, Buildah, Skopeo, curl and jq. There is no
-Docker, so build images with `buildah`. One job runs at a time, for an hour at most,
+Jobs run in a container with Node, Git, Buildah, Skopeo, Gitleaks, Syft, Grype, curl
+and jq. There is no Docker, so build images with `buildah`. One job runs at a time, for an hour at most,
 and all of CI shares 3 GB of memory.
+
+### When a scan fails
+
+- **Leaked secret:** treat it as stolen. Replace it wherever it is used first, even if
+  you deleted it in a later commit, because it stays in the history. Then move your
+  change to a new branch without that commit. For a false alarm, put the `Fingerprint`
+  from the CI output in a file named `.gitleaksignore`.
+- **Known vulnerability:** only high and critical ones that already have a fix fail the
+  build, so updating the package or the base image normally clears it. If it cannot
+  affect you, add the ID from the CI output to `.grype.yaml` and say why:
+
+  ```yaml
+  ignore:
+    - vulnerability: GHSA-xxxx-xxxx-xxxx # we never open files from users
+  ```
+
+New vulnerabilities are found every day, so code that passed yesterday can fail today.
+That includes an urgent fix, so keep dependencies up to date.
+
+Each project can change its own workflows, so reviewers should look closely at any
+change under `.forgejo/`, or to `.gitleaksignore` or `.grype.yaml`.
+
+### Dependency updates
+
+Every night the `renovate` user looks for newer versions of a project's dependencies,
+base images and CI actions, and opens pull requests for them. It waits until a version
+is a week old, since hijacked releases are usually caught within days. Review and merge
+these like any other pull request.
 
 ### Add a project
 
@@ -176,13 +204,17 @@ and all of CI shares 3 GB of memory.
 2. Create an access token with package write access. Save it under **Settings >
    Actions > Secrets** as `REGISTRY_TOKEN`. The automatic job token cannot push
    images.
-3. Under **Settings > Branches**, protect `main` so nobody pushes to it directly.
+3. Under **Settings > Branches**, protect `main` so nobody pushes to it directly. Turn
+   on the status check and require `ci / ci (pull_request)`. Without that, a pull
+   request can be merged even when its tests or scans fail.
 4. Under **Settings > Tags**, protect `v*` and list your release managers. Without
    this, anyone who can push can release to PROD.
+5. Under **Settings > Collaborators**, add `renovate` with write access to get
+   pull requests for dependency updates.
 
 **On the server, as admin:**
 
-5. Add the project under `apps` in `settings.yml`. If it has secrets, run
+6. Add the project under `apps` in `settings.yml`. If it has secrets, run
    `sudo ansible-vault edit --vault-password-file .vault-pass vault.yml` and add:
 
    ```yaml
@@ -194,7 +226,7 @@ and all of CI shares 3 GB of memory.
          API_KEY: value-for-prod
    ```
 
-6. Run `sudo ./bootstrap.sh`. That creates INT and PROD, with their addresses and
+7. Run `sudo ./bootstrap.sh`. That creates INT and PROD, with their addresses and
    databases.
 
 Then merge a first pull request and check that it appears on INT. If the repository

@@ -4,6 +4,11 @@ FROM docker.io/library/node@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865
 RUN apt-get update \
  && apt-get install -y --no-install-recommends buildah ca-certificates curl git jq netavark skopeo \
  && rm -rf /var/lib/apt/lists/*
+# Scanners: gitleaks 8.30.1, syft 1.58.0, grype 0.124.0. Pinned by digest, because
+# tools like these are a target: a hijacked one would see every project's secrets.
+COPY --from=docker.io/zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f /usr/bin/gitleaks /usr/local/bin/
+COPY --from=docker.io/anchore/syft@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03 /syft /usr/local/bin/
+COPY --from=docker.io/anchore/grype@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 /grype /usr/local/bin/
 COPY --chmod=755 wait-for-deploy /usr/local/bin/
 COPY ca.crt /usr/local/share/ca-certificates/openselfhosting.crt
 RUN update-ca-certificates
@@ -11,5 +16,10 @@ RUN update-ca-certificates
 RUN printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' > /etc/containers/storage.conf
 ENV BUILDAH_ISOLATION=chroot
 # One place for registry logins, so Buildah and Skopeo share them.
-ENV REGISTRY_AUTH_FILE=/run/registry-auth.json
+# It has to exist, even before the first login.
+RUN echo '{}' > /etc/registry-auth.json
+ENV REGISTRY_AUTH_FILE=/etc/registry-auth.json
+# The server keeps the list of known vulnerabilities fresh and shares it here.
+ENV GRYPE_DB_CACHE_DIR=/grype-db GRYPE_DB_AUTO_UPDATE=false
+ENV GRYPE_CHECK_FOR_APP_UPDATE=false SYFT_CHECK_FOR_APP_UPDATE=false
 ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/openselfhosting.crt

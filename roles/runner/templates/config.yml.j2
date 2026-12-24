@@ -10,7 +10,10 @@ container:
   # Jobs never get the container socket: it would give them the whole CI account.
   docker_host: "-"
   privileged: false
-  valid_volumes: []
+  # The list of known vulnerabilities, read-only.
+  options: -v /var/lib/openselfhosting/grype:/grype-db:ro
+  valid_volumes:
+    - /var/lib/openselfhosting/grype
 server:
   connections:
     forgejo:

@@ -1,0 +1,57 @@
+---
+- name: Look up the platform account
+  ansible.builtin.getent:
+    database: passwd
+    key: osh-platform
+
+# Unpacking the list takes minutes, so it is done once a day here instead of in
+# every CI job. CI can read this folder but not change it.
+- name: Create the folder for known vulnerabilities
+  ansible.builtin.file:
+    path: /var/lib/openselfhosting/grype
+    state: directory
+    owner: osh-platform
+    group: osh-platform
+    mode: "0755"
+
+- name: Write the refresh service
+  ansible.builtin.template:
+    src: grype-db.container.j2
+    dest: "/etc/containers/systemd/users/{{ scanner_uid }}/grype-db.container"
+    mode: "0644"
+
+- name: Write the refresh timer
+  ansible.builtin.copy:
+    src: grype-db.timer
+    dest: /etc/systemd/user/grype-db.timer
+    mode: "0644"
+
+- name: Refresh every day
+  become: true
+  become_user: osh-platform
+  ansible.builtin.systemd_service:
+    name: grype-db.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ scanner_uid }}"
+
+- name: Look for a list
+  ansible.builtin.find:
+    paths: /var/lib/openselfhosting/grype
+    patterns: vulnerability.db
+    recurse: true
+  register: scanner_list
+
+- name: Fetch the first list (takes a few minutes)
+  become: true
+  become_user: osh-platform
+  ansible.builtin.systemd_service:
+    name: grype-db
+    scope: user
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ scanner_uid }}"
+  when: scanner_list.matched == 0

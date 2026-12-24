@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for dependency updates every day
+ConditionUser=osh-ci
+
+[Timer]
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

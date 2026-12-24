@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the list of known vulnerabilities every day
+ConditionUser=osh-platform
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=3h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

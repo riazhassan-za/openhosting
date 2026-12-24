@@ -1,4 +1,7 @@
 FROM docker.io/library/node:24-trixie-slim
+# Running the app needs only Node itself. Package managers bring security holes.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+  /usr/local/bin/corepack /usr/local/bin/yarn* /opt/yarn*
 WORKDIR /app
 COPY server.js ./
 USER node

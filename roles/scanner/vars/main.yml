@@ -1,0 +1,2 @@
+---
+scanner_uid: "{{ ansible_facts.getent_passwd['osh-platform'][1] }}"

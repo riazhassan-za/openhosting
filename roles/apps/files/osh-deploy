@@ -38,7 +38,7 @@ while read -r name image; do
       systemctl --user restart "$name.service"
     else
       systemctl --user stop "$name.service"
-      podman untag "$current"
+      podman untag "$current" "$current"
     fi
     report "$name" failed "$wanted" "$running"
     echo "$name: $wanted did not become healthy, back to ${running:-nothing}"

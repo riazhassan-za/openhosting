@@ -1,4 +1,6 @@
-# Tests every pull request. On main, also builds the image and puts it on INT.
+# Checks every pull request: leaked secrets, tests, and known vulnerabilities in the
+# image. On main, also puts the image on INT.
+name: ci
 on:
   push:
     branches: [main]
@@ -11,9 +13,29 @@ jobs:
   ci:
     runs-on: docker
     steps:
-      - uses: actions/checkout@v4
-      - run: node --test
-      - name: Build and deploy to INT
+      - uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0 # all history, since a deleted secret is still leaked
+      - name: Look for leaked secrets
+        # HEAD: only this branch, so a leak on another one does not block it.
+        run: gitleaks git --no-banner --redact --verbose --log-opts=HEAD .
+      - name: Test
+        run: node --test
+      - name: Build the image
+        run: |
+          buildah build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t app .
+          buildah push app docker-archive:/tmp/image.tar
+      - name: Look for known vulnerabilities
+        run: |
+          syft scan -q docker-archive:/tmp/image.tar -o cyclonedx-json=sbom.json
+          grype sbom:sbom.json --only-fixed --fail-on high
+      - name: Keep the list of what is in the image
+        if: github.event_name == 'push'
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.json
+      - name: Deploy to INT
         if: github.event_name == 'push'
         env:
           TOKEN: ${{ secrets.REGISTRY_TOKEN }}
@@ -21,8 +43,7 @@ jobs:
           registry=${GITHUB_SERVER_URL#https://}
           image=$(echo "$registry/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           echo "$TOKEN" | buildah login -u token --password-stdin "$registry"
-          buildah build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image:$GITHUB_SHA" .
-          buildah push "$image:$GITHUB_SHA"
-          buildah push "$image:$GITHUB_SHA" "docker://$image:int"
+          buildah push app "docker://$image:$GITHUB_SHA"
+          buildah push app "docker://$image:int"
           wait-for-deploy "$APP-int" "$GITHUB_SHA"
           skopeo copy "docker://$image:$GITHUB_SHA" "docker://$image:tested-$GITHUB_SHA"

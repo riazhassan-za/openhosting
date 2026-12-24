@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Refresh the list of known vulnerabilities
+
+[Container]
+ContainerName=grype-db
+# grype 0.124.0, the same as in the CI job image
+Image=docker.io/anchore/grype@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77
+User=0
+Exec=db update
+Environment=GRYPE_DB_CACHE_DIR=/db GRYPE_CHECK_FOR_APP_UPDATE=false
+Volume=/var/lib/openselfhosting/grype:/db
+NoNewPrivileges=true
+DropCapability=all
+
+[Service]
+Type=oneshot
+Restart=no
+# Grype keeps its folder private, but CI has to read it.
+ExecStartPost=/usr/bin/chmod 755 /var/lib/openselfhosting/grype/6
+TimeoutStartSec=1800
+MemoryMax=2G
+CPUWeight=20
