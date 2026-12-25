@@ -393,4 +393,4 @@ donations to help fund ad-free/subs-free software for great justice.
 
 Send Bitcoin:
 
-[`bc1qjq3gdr95a8l03devksh927nar95xwymaju67zm`](bitcoin:bc1qjq3gdr95a8l03devksh927nar95xwymaju67zm)
+[`bc1qyfekm6una6gy8qse0lskyamjgdlu4wernp754w`](bitcoin:bc1qyfekm6una6gy8qse0lskyamjgdlu4wernp754w)
